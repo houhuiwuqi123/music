@@ -147,7 +147,7 @@ final class CandyPreviewPlayer: ObservableObject {
         guard Self.canStream(file.name) else {
             reset()
             self.file = file
-            phase = .failed("该格式不支持边下边播，下载完成后可在接收记录中播放。")
+            phase = .failed(L10n.text("pv.noStreaming"))
             return
         }
         reset()
@@ -165,7 +165,7 @@ final class CandyPreviewPlayer: ObservableObject {
         asset.resourceLoader.setDelegate(loader, queue: loader.queue)
         start(AVPlayerItem(asset: asset))
         update(file.id, available: available)
-        status = "正在连接对方…"
+        status = L10n.text("pv.connecting")
     }
 
     /// Plays an already downloaded copy.
@@ -180,8 +180,8 @@ final class CandyPreviewPlayer: ObservableObject {
         guard file?.id == fileID, let file else { return }
         if available == 0 && buffered > 0 {
             // Whole-file verification failed: what was played cannot be trusted.
-            loader?.fail(CandyTransferFailure.invalid("歌曲校验失败"))
-            phase = .failed("歌曲校验失败，已停止试听。")
+            loader?.fail(CandyTransferFailure.invalid(L10n.text("pv.checksum")))
+            phase = .failed(L10n.text("pv.checksumStopped"))
             player.pause()
             return
         }
@@ -237,8 +237,8 @@ final class CandyPreviewPlayer: ObservableObject {
     private func start(_ item: AVPlayerItem) {
         observations.append(item.observe(\.status, options: [.new]) { [weak self] item, _ in
             guard let player = self, item.status == .failed else { return }
-            let message = item.error?.localizedDescription ?? "无法播放"
-            Task { @MainActor in player.phase = .failed("无法播放：\(message)") }
+            let message = item.error?.localizedDescription ?? L10n.text("pv.cannotPlay")
+            Task { @MainActor in player.phase = .failed(L10n.format("pv.cannotPlayDetail", message)) }
         })
         observations.append(item.observe(\.duration, options: [.new]) { [weak self] item, _ in
             let seconds = item.duration.seconds

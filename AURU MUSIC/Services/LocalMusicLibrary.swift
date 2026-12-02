@@ -542,7 +542,7 @@ final class LocalMusicLibrary: ObservableObject {
 
     private func isUnknownArtist(_ artist: String) -> Bool {
         let normalized = artist.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return normalized.isEmpty || normalized == "unknown artist" || normalized == "未知艺人"
+        return normalized.isEmpty || normalized == "unknown artist" || normalized == "未知艺人" || normalized == "فنان غير معروف"
     }
 
     private func saveLibrary() {

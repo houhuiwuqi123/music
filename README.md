@@ -29,7 +29,9 @@ A modern, local-first music player built with SwiftUI and AVFoundation for iOS 1
 - Cleans deleted songs out of playlists and playback statistics automatically.
 - Shows local videos in global search and on the matching artist page, then plays them with the system video player.
 - Includes a floating mini player and full Now Playing screen in a dark glass design.
-- Includes Chinese/English settings, notification permission, version, policy, and support views.
+- Includes Chinese/English/Arabic settings (Arabic switches the whole app to right-to-left; the first launch follows the device language), notification permission, version, policy, and support views. All strings live in `Services/Localization.swift`; permission prompts are localized in `en.lproj`, `zh-Hans.lproj` and `ar.lproj/InfoPlist.strings`.
+- Candy广场 requires accepting the community rules before it connects or publishes anything. Every user row has a “…” menu to report (sent signed to the node, see `backend/README.md` → 广场审核) or block (stored on the device; Settings → Blocked People to undo). Nicknames are filtered for banned words.
+- Recognize Music uses Apple ShazamKit first and falls back to ACRCloud with the same 12-second recording when Shazam finds no match.
 - Sends an optional local notification after media import completes.
 - Uses the playback audio session and background audio mode.
 
@@ -39,8 +41,9 @@ A modern, local-first music player built with SwiftUI and AVFoundation for iOS 1
 2. Open `MusicPlayer.xcodeproj`.
 3. Select the **AURU MUSIC** target.
 4. Under **Signing & Capabilities**, choose your Apple Developer Team and change the bundle identifier if needed.
-5. Choose an iPhone simulator or connected iPhone and press **Run**.
-6. Tap the import button and choose audio files from the Files picker.
+5. In the Apple Developer portal, open Identifiers → the app's App ID → App Services and enable **ShazamKit** (needed for music recognition; without it the app falls back to ACRCloud).
+6. Choose an iPhone simulator or connected iPhone and press **Run**.
+7. Tap the import button and choose audio files from the Files picker.
 
 The deployment target is iOS 16.0. The Xcode project resolves the WebRTC binary Swift Package when first opened/built. Candy广场 joins the DHT through the node list at `https://music.webtrc.eu.cc/api/bootstrap` (gateway `wss://music.webtrc.eu.cc/ws`) and gets STUN/TURN settings from the node. No insecure ATS exception is needed.
 

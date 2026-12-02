@@ -1,0 +1,3 @@
+/* Permission prompts */
+"NSLocationWhenInUseUsageDescription" = "يستخدم AURU MUSIC موقعك التقريبي فقط لتحديد مدينتك على كرة ساحة Candy، ولا يجمع موقعك الدقيق أو يشاركه أبدًا.";
+"NSMicrophoneUsageDescription" = "يستخدم AURU MUSIC الميكروفون فقط أثناء التعرّف على الموسيقى من حولك.";

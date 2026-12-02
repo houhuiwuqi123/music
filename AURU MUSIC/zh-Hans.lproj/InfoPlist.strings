@@ -1,0 +1,3 @@
+/* Permission prompts */
+"NSLocationWhenInUseUsageDescription" = "AURU MUSIC 只使用大致位置，在 Candy 广场地图上标出你所在的城市，不会获取或分享精确位置。";
+"NSMicrophoneUsageDescription" = "AURU MUSIC 仅在你使用听歌识曲时使用麦克风识别身边的音乐。";

@@ -1,0 +1,3 @@
+/* Permission prompts */
+"NSLocationWhenInUseUsageDescription" = "AURU MUSIC uses only your approximate location to mark your city on the Candy Plaza globe. Your precise location is never collected or shared.";
+"NSMicrophoneUsageDescription" = "AURU MUSIC uses the microphone only while you identify music playing around you.";

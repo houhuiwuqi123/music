@@ -522,8 +522,8 @@ private final class CandyGlobeCallout: UIView {
         layer.borderColor = UIColor.systemPurple.cgColor
         nameLabel.textColor = dark ? .white : UIColor(white: 0.1, alpha: 1)
         songLabel.textColor = dark ? UIColor(white: 0.72, alpha: 1) : UIColor(white: 0.4, alpha: 1)
-        nameLabel.text = marker.count > 1 ? "\(marker.name) 等\(marker.count)人" : marker.name
-        songLabel.text = marker.song.isEmpty ? "在线" : "\(marker.playing ? "♫" : "♪") \(marker.song)"
+        nameLabel.text = marker.count > 1 ? L10n.format("pz.calloutGroup", marker.name, marker.count) : marker.name
+        songLabel.text = marker.song.isEmpty ? L10n.text("pz.online") : "\(marker.playing ? "♫" : "♪") \(marker.song)"
         if avatarKey != marker.avatar {
             avatarKey = marker.avatar
             avatarView.image = marker.avatar.flatMap { Data(base64Encoded: $0) }.flatMap { UIImage(data: $0) }

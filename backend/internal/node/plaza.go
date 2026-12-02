@@ -199,6 +199,7 @@ type Plaza struct {
 	records  map[string]*plazaRecord
 	subs     map[chan PlazaEvent]struct{}
 	overflow map[chan PlazaEvent]bool
+	mod      *Moderation // nil: no moderation
 }
 
 type PlazaEvent struct {
@@ -210,11 +211,35 @@ func NewPlaza() *Plaza {
 	return &Plaza{records: map[string]*plazaRecord{}, subs: map[chan PlazaEvent]struct{}{}, overflow: map[chan PlazaEvent]bool{}}
 }
 
+// SetModeration makes Check refuse banned or report-hidden peers and banned names, and removes
+// a peer from the plaza as soon as it is banned or hidden.
+func (p *Plaza) SetModeration(m *Moderation) {
+	p.mu.Lock()
+	p.mod = m
+	p.mu.Unlock()
+	m.mu.Lock()
+	m.onHide = func(id string) { p.Remove(id) }
+	m.mu.Unlock()
+}
+
+// IsBlocked reports an announcement refused by moderation (not relayed, but not the
+// relaying peer's fault either).
+func IsBlocked(err error) bool { return errors.Is(err, errBlocked) || errors.Is(err, errNameBlocked) }
+
 // Check reports whether env would be accepted, without storing it.
 func (p *Plaza) Check(env Envelope, now time.Time) (*PlazaBody, error) {
 	body, err := VerifyEnvelope(env, now)
 	if err != nil {
 		return nil, err
+	}
+	p.mu.Lock()
+	mod := p.mod
+	p.mu.Unlock()
+	if mod.Blocked(body.PeerID, now) {
+		return nil, errBlocked
+	}
+	if !body.Bye && !mod.NameAllowed(body.Name) {
+		return nil, errNameBlocked
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -259,6 +284,23 @@ func (p *Plaza) apply(env Envelope, body *PlazaBody, now time.Time, offline bool
 	p.mu.Unlock()
 	p.publish(PlazaEvent{Entry: entry})
 }
+
+// Remove drops a peer from the plaza at once (moderation). Its later announcements are refused
+// by Check while it stays blocked.
+func (p *Plaza) Remove(id string) {
+	p.mu.Lock()
+	record, ok := p.records[id]
+	if ok {
+		delete(p.records, id)
+	}
+	p.mu.Unlock()
+	if ok && !record.body.Bye {
+		p.publish(PlazaEvent{Removed: id})
+	}
+}
+
+// hidden is called with p.mu held.
+func (p *Plaza) hidden(id string, now time.Time) bool { return p.mod.Blocked(id, now) }
 
 // Sweep marks silent peers offline and drops them after the retention window.
 func (p *Plaza) Sweep(now time.Time) {
@@ -305,8 +347,9 @@ func (p *Plaza) Entries() []Entry {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	result := make([]Entry, 0, len(p.records))
-	for _, record := range p.records {
-		if !record.body.Bye {
+	now := time.Now()
+	for id, record := range p.records {
+		if !record.body.Bye && !p.hidden(id, now) {
 			result = append(result, Entry{PlazaBody: record.body, Offline: record.offline})
 		}
 	}
@@ -324,8 +367,9 @@ func (p *Plaza) Snapshot() []SnapshotItem {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	result := make([]SnapshotItem, 0, len(p.records))
-	for _, record := range p.records {
-		if !record.body.Bye {
+	now := time.Now()
+	for id, record := range p.records {
+		if !record.body.Bye && !p.hidden(id, now) {
 			result = append(result, SnapshotItem{Envelope: record.env, Offline: record.offline})
 		}
 	}
@@ -337,8 +381,9 @@ func (p *Plaza) Holders(cidValue string, node peer.ID) []string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	var result []string
+	now := time.Now()
 	for id, record := range p.records {
-		if record.offline || record.body.Bye {
+		if record.offline || record.body.Bye || p.hidden(id, now) {
 			continue
 		}
 		attached := false

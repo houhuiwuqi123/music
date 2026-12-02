@@ -39,6 +39,8 @@ func main() {
 	webDir := flag.String("web-dir", "", "optional directory with the built Vue app to serve at /")
 	database := flag.String("geoip-db", os.Getenv("GEOIP_DB_PATH"), "local GeoLite2 City/Country MMDB path")
 	ip2region := flag.String("ip2region", os.Getenv("IP2REGION_DB"), "comma-separated ip2region xdb files (IPv4 and/or IPv6) for Chinese province/city names")
+	moderationDir := flag.String("moderation-dir", envOr("MODERATION_DIR", "./state"),
+		"directory with banned.txt, banned-words.txt and reports.jsonl (plaza moderation)")
 	proxyCIDRs := flag.String("trusted-proxies", os.Getenv("TRUSTED_PROXY_CIDRS"), "comma-separated trusted reverse proxy CIDRs (loopback is always trusted)")
 	flag.Parse()
 
@@ -64,6 +66,14 @@ func main() {
 		logger.Fatal(err)
 	}
 	defer n.Close()
+	mod, err := node.NewModeration(*moderationDir)
+	if err != nil {
+		logger.Fatal(err)
+	}
+	n.Plaza.SetModeration(mod)
+	modCtx, stopMod := context.WithCancel(context.Background())
+	defer stopMod()
+	go mod.Run(modCtx)
 
 	ice := iceProvider(split(os.Getenv("STUN_URLS")), split(os.Getenv("TURN_URLS")), os.Getenv("TURN_REST_SECRET"))
 	region := func(r *http.Request) (string, []float64) {
@@ -73,7 +83,7 @@ func main() {
 		}
 		return value, geo
 	}
-	server := &http.Server{Addr: *httpAddr, Handler: routes(n, ice, region, *gatewayURL, *webDir),
+	server := &http.Server{Addr: *httpAddr, Handler: withReports(routes(n, ice, region, *gatewayURL, *webDir), mod),
 		ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second}
 	go func() {
 		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
@@ -158,6 +168,33 @@ func routes(n *node.Node, ice func(string) []node.ICEServer, region func(*http.R
 		})
 	}
 	return mux
+}
+
+// withReports adds POST /api/report: a plaza user's signed report about another user.
+func withReports(next http.Handler, mod *node.Moderation) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /api/report", func(w http.ResponseWriter, r *http.Request) {
+		var env node.Envelope
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&env); err != nil {
+			writeJSONStatus(w, http.StatusBadRequest, map[string]any{"error": "invalid report"})
+			return
+		}
+		hidden, err := mod.Report(env, time.Now())
+		if err != nil {
+			writeJSONStatus(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true, "hidden": hidden})
+	})
+	mux.Handle("/", next)
+	return mux
+}
+
+func envOr(key, fallback string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
+	}
+	return fallback
 }
 
 func writeJSON(w http.ResponseWriter, value any) { writeJSONStatus(w, http.StatusOK, value) }

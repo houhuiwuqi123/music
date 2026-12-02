@@ -1,7 +1,11 @@
 import AVFoundation
 import CryptoKit
+import ShazamKit
 import SwiftUI
 
+/// Music recognition: Apple's ShazamKit first (streaming match against the Shazam catalog),
+/// ACRCloud as a fallback with the same recording when Shazam finds nothing within the window.
+/// ShazamKit must be enabled for the App ID (developer.apple.com → Identifiers → App Services).
 @MainActor
 final class SongRecognitionService: NSObject, ObservableObject {
     enum State: Equatable { case idle, listening, found, failed(String), denied, unavailable }
@@ -10,6 +14,10 @@ final class SongRecognitionService: NSObject, ObservableObject {
     @Published private(set) var title = ""
     @Published private(set) var artist = ""
     @Published private(set) var artworkURL: URL?
+    @Published private(set) var appleMusicURL: URL?
+
+    /// How long to listen before giving up on Shazam and asking ACRCloud.
+    private static let listenSeconds: UInt64 = 12
 
     private enum ACRCloud {
         static let host = "identify-ap-southeast-1.acrcloud.com"
@@ -18,23 +26,25 @@ final class SongRecognitionService: NSObject, ObservableObject {
         static let path = "/v1/identify"
     }
 
-    private var recorder: AVAudioRecorder?
-    private var recognitionTask: Task<Void, Never>?
+    private let engine = AVAudioEngine()
+    private var shazam: SHSession?
+    private var sampleFile: AVAudioFile?
     private var recordingURL: URL?
+    private var recognitionTask: Task<Void, Never>?
+    /// Bumped on every start/stop so late ShazamKit callbacks from an old attempt are ignored.
+    private var generation = 0
 
     func toggle() {
         state == .listening ? stop() : requestPermissionAndStart()
     }
 
     func stop() {
+        generation += 1
         recognitionTask?.cancel()
         recognitionTask = nil
-        recorder?.stop()
-        recorder = nil
+        stopCapture()
         removeRecording()
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.allowAirPlay])
-        try? AVAudioSession.sharedInstance().setActive(true)
+        restoreAudioSession()
         if state == .listening { state = .idle }
     }
 
@@ -52,52 +62,110 @@ final class SongRecognitionService: NSObject, ObservableObject {
         title = ""
         artist = ""
         artworkURL = nil
+        appleMusicURL = nil
+        let attempt = generation
 
         do {
             let audioSession = AVAudioSession.sharedInstance()
             try audioSession.setCategory(.record, mode: .measurement, options: [.allowBluetooth])
             try audioSession.setActive(true)
 
+            let input = engine.inputNode
+            let format = input.outputFormat(forBus: 0)
+            guard format.sampleRate > 0, format.channelCount > 0 else { throw RecognitionError.recordingFailed }
+
+            // The same buffers go to ShazamKit and into an AAC file kept for the ACRCloud fallback.
             let url = FileManager.default.temporaryDirectory.appendingPathComponent("auru-recognition-\(UUID().uuidString).m4a")
-            let settings: [String: Any] = [
+            let file = try AVAudioFile(forWriting: url, settings: [
                 AVFormatIDKey: kAudioFormatMPEG4AAC,
-                AVSampleRateKey: 44_100,
-                AVNumberOfChannelsKey: 1,
+                AVSampleRateKey: format.sampleRate,
+                AVNumberOfChannelsKey: format.channelCount,
                 AVEncoderBitRateKey: 96_000,
-                AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue
-            ]
-            let recorder = try AVAudioRecorder(url: url, settings: settings)
-            recorder.prepareToRecord()
-            guard recorder.record() else { throw RecognitionError.recordingFailed }
-            self.recorder = recorder
+            ], commonFormat: format.commonFormat, interleaved: format.isInterleaved)
+            let session = SHSession()
+            session.delegate = self
+            input.installTap(onBus: 0, bufferSize: 4096, format: format) { buffer, time in
+                session.matchStreamingBuffer(buffer, at: time)
+                try? file.write(from: buffer)
+            }
+            engine.prepare()
+            try engine.start()
+            shazam = session
+            sampleFile = file
             recordingURL = url
             state = .listening
+
             recognitionTask = Task { @MainActor [weak self] in
-                do {
-                    try await Task.sleep(for: .seconds(10))
-                    guard !Task.isCancelled, let self, self.state == .listening else { return }
-                    self.recorder?.stop()
-                    self.recorder = nil
-                    let result = try await self.identifyRecording(at: url)
-                    guard !Task.isCancelled else { return }
-                    self.title = result.title
-                    self.artist = result.artist
-                    self.artworkURL = result.artworkURL
-                    self.state = .found
-                    self.finishAudioSession()
-                } catch is CancellationError {
-                    return
-                } catch {
-                    guard let self, !Task.isCancelled else { return }
-                    self.state = .failed(error.localizedDescription)
-                    self.finishAudioSession()
-                }
+                try? await Task.sleep(nanoseconds: Self.listenSeconds * 1_000_000_000)
+                guard !Task.isCancelled, let self, self.generation == attempt, self.state == .listening else { return }
+                await self.fallBackToACRCloud(attempt: attempt)
             }
         } catch {
+            stopCapture()
+            removeRecording()
             state = .failed(error.localizedDescription)
-            finishAudioSession()
+            restoreAudioSession()
         }
     }
+
+    // MARK: Results
+
+    fileprivate func shazamFound(_ item: SHMatchedMediaItem?, attempt: Int) {
+        guard generation == attempt, state == .listening, let item, let title = item.title, !title.isEmpty else { return }
+        finish(title: title, artist: item.artist ?? "", artworkURL: item.artworkURL, appleMusicURL: item.appleMusicURL)
+    }
+
+    private func fallBackToACRCloud(attempt: Int) async {
+        guard let url = recordingURL else { return }
+        stopCapture() // also closes the file so the AAC data is complete
+        do {
+            let result = try await identifyRecording(at: url)
+            guard generation == attempt else { return }
+            finish(title: result.title, artist: result.artist, artworkURL: result.artworkURL, appleMusicURL: nil)
+        } catch {
+            guard generation == attempt else { return }
+            state = .failed(error.localizedDescription)
+            removeRecording()
+            restoreAudioSession()
+        }
+    }
+
+    private func finish(title: String, artist: String, artworkURL: URL?, appleMusicURL: URL?) {
+        generation += 1
+        recognitionTask?.cancel()
+        recognitionTask = nil
+        stopCapture()
+        removeRecording()
+        self.title = title
+        self.artist = artist
+        self.artworkURL = artworkURL
+        self.appleMusicURL = appleMusicURL
+        state = .found
+        restoreAudioSession()
+    }
+
+    // MARK: Audio
+
+    private func stopCapture() {
+        if engine.isRunning { engine.stop() }
+        engine.inputNode.removeTap(onBus: 0)
+        shazam?.delegate = nil
+        shazam = nil
+        sampleFile = nil
+    }
+
+    private func restoreAudioSession() {
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.allowAirPlay])
+        try? AVAudioSession.sharedInstance().setActive(true)
+    }
+
+    private func removeRecording() {
+        if let recordingURL { try? FileManager.default.removeItem(at: recordingURL) }
+        recordingURL = nil
+    }
+
+    // MARK: ACRCloud fallback
 
     private func identifyRecording(at url: URL) async throws -> RecognitionResult {
         let sample = try Data(contentsOf: url)
@@ -166,20 +234,6 @@ final class SongRecognitionService: NSObject, ObservableObject {
         return RecognitionResult(title: title, artist: artists.joined(separator: ", "), artworkURL: artworkURL)
     }
 
-    private func finishAudioSession() {
-        recorder?.stop()
-        recorder = nil
-        removeRecording()
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.allowAirPlay])
-        try? AVAudioSession.sharedInstance().setActive(true)
-    }
-
-    private func removeRecording() {
-        if let recordingURL { try? FileManager.default.removeItem(at: recordingURL) }
-        recordingURL = nil
-    }
-
     private struct RecognitionResult {
         let title: String
         let artist: String
@@ -191,13 +245,27 @@ final class SongRecognitionService: NSObject, ObservableObject {
 
         var errorDescription: String? {
             switch self {
-            case .recordingFailed: return "Unable to record microphone audio."
-            case .invalidResponse: return "ACRCloud returned an invalid response."
-            case .serverUnavailable: return "ACRCloud is currently unavailable."
+            case .recordingFailed: return L10n.text("recognitionFailed")
+            case .invalidResponse, .serverUnavailable: return L10n.text("recognitionServiceDown")
             case .noMatch: return ""
             case .service(let message): return message
             }
         }
+    }
+}
+
+extension SongRecognitionService: SHSessionDelegate {
+    nonisolated func session(_ session: SHSession, didFind match: SHMatch) {
+        let item = match.mediaItems.first
+        Task { @MainActor in
+            guard self.shazam === session else { return }
+            self.shazamFound(item, attempt: self.generation)
+        }
+    }
+
+    nonisolated func session(_ session: SHSession, didNotFindMatchFor signature: SHSignature, error: Error?) {
+        // No match yet (or a ShazamKit error such as the App Service not being enabled): keep
+        // recording; when the listening window ends the same audio goes to ACRCloud.
     }
 }
 
@@ -291,6 +359,14 @@ struct SongRecognitionView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 18))
                 Text(recognizer.title).font(.title2.bold()).multilineTextAlignment(.center)
                 Text(recognizer.artist).foregroundStyle(.secondary)
+                if let url = recognizer.appleMusicURL {
+                    Link(destination: url) {
+                        Label(settings.text("openAppleMusic"), systemImage: "arrow.up.forward.app")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .tint(.purple)
+                    .padding(.top, 4)
+                }
             }
         case .listening:
             Text(settings.text("recognizing")).font(.title3.bold())

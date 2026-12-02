@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "scripts": { "render": "node render.cjs", "legal": "node legal.cjs" },
+  "devDependencies": { "puppeteer-core": "^23.0.0" }
+}

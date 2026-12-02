@@ -189,7 +189,7 @@ struct RootView: View {
         HStack(spacing: 10) {
             if selectedTab == .library, let section = librarySection {
                 Button { librarySection = nil } label: {
-                    Image(systemName: "chevron.left")
+                    Image(systemName: "chevron.backward")
                         .font(.system(size: 17, weight: .semibold))
                         .frame(width: 42, height: 42)
                         .background(.thinMaterial, in: Circle())

@@ -111,7 +111,7 @@ actor CandyTransferDisk {
         try await Task.detached(priority: .utility) {
             let attributes = try url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey])
             guard attributes.isRegularFile == true, let size = attributes.fileSize, size >= 0 else {
-                throw CandyTransferFailure.source("分享文件不可读取。")
+                throw CandyTransferFailure.source(L10n.text("tr.sourceUnreadable"))
             }
             let input = try FileHandle(forReadingFrom: url)
             defer { try? input.close() }
@@ -141,7 +141,7 @@ actor CandyTransferDisk {
             let final = try url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
             guard count == Int64(size), final.fileSize == size,
                   final.contentModificationDate == attributes.contentModificationDate else {
-                throw CandyTransferFailure.source("分享文件在读取过程中发生变化。")
+                throw CandyTransferFailure.source(L10n.text("tr.sourceChanged"))
             }
             return Manifest(size: count, sha256: whole.finalize().map { String(format: "%02x", $0) }.joined(), blocks: blocks)
         }.value
@@ -168,21 +168,21 @@ actor CandyTransferDisk {
         if handle != nil { try close() }
         guard let hash = file.sha256, hash.count == 64, hash.allSatisfy({ $0.isHexDigit && !$0.isUppercase }),
               file.size >= 0, file.size <= 2_147_483_648 else {
-            throw CandyTransferFailure.invalid("歌曲缺少有效的校验信息，或超出 2 GB 限制。")
+            throw CandyTransferFailure.invalid(L10n.text("tr.noChecksum"))
         }
         try FileManager.default.createDirectory(at: part.deletingLastPathComponent(), withIntermediateDirectories: true)
         if FileManager.default.fileExists(atPath: record.path) {
             let saved = try JSONDecoder().decode(Checkpoint.self, from: Data(contentsOf: record))
             guard saved.hash == hash, saved.size == file.size, saved.offset >= 0, saved.offset <= file.size else {
-                throw CandyTransferFailure.invalid("下载断点与当前歌曲不一致，请清除断点后重试。")
+                throw CandyTransferFailure.invalid(L10n.text("tr.partialMismatch"))
             }
             if let destination = saved.completedURL, FileManager.default.fileExists(atPath: destination.path) {
                 guard destination.deletingLastPathComponent().standardizedFileURL == folder.standardizedFileURL else {
-                    throw CandyTransferFailure.invalid("下载完成记录的保存位置无效。")
+                    throw CandyTransferFailure.invalid(L10n.text("tr.badLocation"))
                 }
                 let manifest = try await Self.manifest(destination)
                 guard manifest.size == file.size, manifest.sha256 == file.sha256 else {
-                    throw CandyTransferFailure.invalid("已下载歌曲发生变化，请清除断点后重新下载。")
+                    throw CandyTransferFailure.invalid(L10n.text("tr.downloadedChanged"))
                 }
                 completedURL = destination
                 offset = file.size
@@ -191,7 +191,7 @@ actor CandyTransferDisk {
             if Date().timeIntervalSince(saved.updated) < 86_400, FileManager.default.fileExists(atPath: part.path) {
                 try rehash(upTo: saved.offset)
                 guard digest() == saved.prefixHash else {
-                    throw CandyTransferFailure.invalid("下载断点校验失败，请清除断点后重试。")
+                    throw CandyTransferFailure.invalid(L10n.text("tr.partialCorrupt"))
                 }
                 offset = saved.offset
             } else {
@@ -208,11 +208,11 @@ actor CandyTransferDisk {
                 partialBytes += Int64(try entry.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0)
             }
             guard partialBytes + file.size <= 4_294_967_296 else {
-                throw CandyTransferFailure.invalid("下载断点空间已达 4 GB，请清除旧断点。")
+                throw CandyTransferFailure.invalid(L10n.text("tr.partialFull"))
             }
             if let available = try folder.resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity,
                Int64(available) < file.size + 16_777_216 {
-                throw CandyTransferFailure.invalid("设备存储空间不足，请释放空间后重试。")
+                throw CandyTransferFailure.invalid(L10n.text("tr.diskFull"))
             }
             guard FileManager.default.createFile(atPath: part.path, contents: nil) else {
                 throw CocoaError(.fileWriteUnknown)
@@ -239,7 +239,7 @@ actor CandyTransferDisk {
     func append(_ data: Data, at expected: Int64) throws {
         guard completedURL == nil, let handle, expected == offset, !data.isEmpty, data.count <= 1_048_576,
               Int64(data.count) <= file.size - offset else {
-            throw CandyTransferFailure.invalid("收到越界或顺序错误的歌曲数据。")
+            throw CandyTransferFailure.invalid(L10n.text("tr.outOfOrder"))
         }
         try handle.write(contentsOf: data)
         hasher.update(data: data)
@@ -256,14 +256,14 @@ actor CandyTransferDisk {
     func finish() throws -> URL {
         if let completedURL { return completedURL }
         guard offset == file.size, digest() == file.sha256 else {
-            throw CandyTransferFailure.invalid("歌曲 SHA-256 校验失败，文件未保存为已完成。")
+            throw CandyTransferFailure.invalid(L10n.text("tr.shaFailed"))
         }
         try checkpoint()
         try handle?.close()
         handle = nil
         let safeName = URL(fileURLWithPath: file.name).lastPathComponent
         guard !safeName.isEmpty, safeName != ".", safeName != ".." else {
-            throw CandyTransferFailure.invalid("歌曲名称无效。")
+            throw CandyTransferFailure.invalid(L10n.text("tr.badName"))
         }
         let source = URL(fileURLWithPath: safeName)
         var destination = folder.appendingPathComponent(safeName)
@@ -311,7 +311,7 @@ actor CandyTransferDisk {
         hasher = SHA256()
         while remaining > 0 {
             guard let chunk = try input.read(upToCount: Int(min(remaining, 262_144))), !chunk.isEmpty else {
-                throw CandyTransferFailure.invalid("下载断点文件不完整，请清除断点后重试。")
+                throw CandyTransferFailure.invalid(L10n.text("tr.partialIncomplete"))
             }
             hasher.update(data: chunk)
             remaining -= Int64(chunk.count)
@@ -342,7 +342,7 @@ private actor CandyTransferSource {
     private let modified: Date?
     init(url: URL) throws {
         let attributes = try url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey])
-        guard attributes.isRegularFile == true else { throw CandyTransferFailure.source("源歌曲已被删除。") }
+        guard attributes.isRegularFile == true else { throw CandyTransferFailure.source(L10n.text("tr.sourceDeleted")) }
         self.url = url
         size = attributes.fileSize
         modified = attributes.contentModificationDate
@@ -351,7 +351,7 @@ private actor CandyTransferSource {
     func read(offset: Int64, count: Int) throws -> Data {
         let attributes = try url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
         guard attributes.fileSize == size, attributes.contentModificationDate == modified else {
-            throw CandyTransferFailure.source("源歌曲已变更，传输停止。")
+            throw CandyTransferFailure.source(L10n.text("tr.sourceModified"))
         }
         try handle.seek(toOffset: UInt64(offset))
         return try handle.read(upToCount: count) ?? Data()
@@ -414,7 +414,7 @@ final class CandyReliableTransfer {
         factory = RTCPeerConnectionFactory()
         Task { [weak self] in
             do { try await CandyTransferDisk.cleanExpiredPartials(in: folder) }
-            catch { self?.failed?(nil, "下载断点清理失败：\(error.localizedDescription)") }
+            catch { self?.failed?(nil, L10n.format("tr.clearFailed", error.localizedDescription)) }
         }
     }
 
@@ -436,7 +436,7 @@ final class CandyReliableTransfer {
     /// Wi-Fi ↔ cellular switches invalidate ICE paths: drop live peers now so
     /// downloads resume from the last verified block instead of waiting for timeouts.
     func networkChanged() {
-        for job in jobs.values { job.peer?.shutdown(CandyTransferFailure.network("网络已切换，正在重新连接")) }
+        for job in jobs.values { job.peer?.shutdown(CandyTransferFailure.network(L10n.text("tr.networkSwitched"))) }
         for session in Array(uploads.keys) { closeUpload(session) }
         wake()
     }
@@ -475,7 +475,7 @@ final class CandyReliableTransfer {
     }
 
     func signalFailed(session: String, error: String) {
-        let message = error == "unreachable" ? "对方已离线" : "信令失败：\(error)"
+        let message = error == "unreachable" ? L10n.text("tr.peerOffline") : L10n.format("tr.signalFailed", error)
         pendingAnswers.removeValue(forKey: session)?.resume(throwing: CandyTransferFailure.network(message))
     }
 
@@ -530,22 +530,22 @@ final class CandyReliableTransfer {
         var source: CandyTransferSource?
         var servedID: String?
         do {
-            try await peer.channelOpen.wait(seconds: 20, failure: CandyTransferFailure.network("文件通道未打开。"))
+            try await peer.channelOpen.wait(seconds: 20, failure: CandyTransferFailure.network(L10n.text("tr.channelNotOpen")))
             guard case .text(let text) = try await peer.inbox.next(timeout: 30),
                   let request = try? JSONDecoder().decode(CandyWireMessage.self, from: Data(text.utf8)),
                   request.t == "get", let cid = request.cid, let offset = request.offset else {
                 try peer.sendControl(CandyWireMessage(t: "error", error: "bad-request"))
-                throw CandyTransferFailure.invalid("下载请求无效。")
+                throw CandyTransferFailure.invalid(L10n.text("tr.badRequest"))
             }
             guard let publication = publications[cid] else {
                 try peer.sendControl(CandyWireMessage(t: "error", error: "not-found"))
-                throw CandyTransferFailure.invalid("请求的文件已停止分享。")
+                throw CandyTransferFailure.invalid(L10n.text("tr.notShared"))
             }
             servedID = cid
             let size = publication.manifest.size
             guard offset >= 0, offset <= size, offset % Int64(candyBlockSize) == 0 else {
                 try peer.sendControl(CandyWireMessage(t: "error", error: "bad-request"))
-                throw CandyTransferFailure.invalid("续传位置无效。")
+                throw CandyTransferFailure.invalid(L10n.text("tr.badResume"))
             }
             let input = try CandyTransferSource(url: publication.url)
             source = input
@@ -555,17 +555,17 @@ final class CandyReliableTransfer {
             while position < size {
                 let expected = Int(min(Int64(candyBlockSize), size - position))
                 let block = try await input.read(offset: position, count: expected)
-                guard block.count == expected else { throw CandyTransferFailure.source("源歌曲被删除或截断。") }
+                guard block.count == expected else { throw CandyTransferFailure.source(L10n.text("tr.sourceTruncated")) }
                 var index = 0
                 while index < block.count {
                     while (peer.channel?.bufferedAmount ?? 0) > 8_388_608 {
-                        guard peer.channel?.readyState == .open else { throw CandyTransferFailure.network("发送连接已关闭。") }
+                        guard peer.channel?.readyState == .open else { throw CandyTransferFailure.network(L10n.text("tr.sendClosed")) }
                         try await Task.sleep(nanoseconds: 10_000_000)
                     }
                     let end = min(index + candyChunkSize, block.count)
                     guard peer.channel?.readyState == .open,
                           peer.channel?.sendData(RTCDataBuffer(data: block.subdata(in: index..<end), isBinary: true)) == true else {
-                        throw CandyTransferFailure.network("文件分片发送失败。")
+                        throw CandyTransferFailure.network(L10n.text("tr.chunkFailed"))
                     }
                     index = end
                 }
@@ -574,7 +574,7 @@ final class CandyReliableTransfer {
             try peer.sendControl(CandyWireMessage(t: "end"))
             guard case .text(let reply) = try await peer.inbox.next(timeout: 120),
                   (try? JSONDecoder().decode(CandyWireMessage.self, from: Data(reply.utf8)))?.t == "done" else {
-                throw CandyTransferFailure.network("接收方未确认完成。")
+                throw CandyTransferFailure.network(L10n.text("tr.noAck"))
             }
         } catch {
             if case CandyTransferFailure.source = error, let servedID { publicationUnavailable?(servedID) }
@@ -586,7 +586,7 @@ final class CandyReliableTransfer {
 
     private func closeUpload(_ session: String) {
         guard let peer = uploads.removeValue(forKey: session) else { return }
-        peer.shutdown(CandyTransferFailure.network("上传已结束。"))
+        peer.shutdown(CandyTransferFailure.network(L10n.text("tr.uploadEnded")))
     }
 
     // MARK: Downloading (receiver side)
@@ -599,7 +599,7 @@ final class CandyReliableTransfer {
         let job = Job(file: file, folder: folder)
         job.quick = quick
         jobs[file.id] = job
-        changed?(file, 0, "DHT 查询提供者…")
+        changed?(file, 0, L10n.text("tr.lookingUp"))
         job.task = Task { @MainActor [weak self] in await self?.run(job) }
     }
 
@@ -621,7 +621,7 @@ final class CandyReliableTransfer {
         job.task?.cancel()
         job.peer?.shutdown(CancellationError())
         wake()
-        failed?(job.file, "已取消，可重试或清除断点。")
+        failed?(job.file, L10n.text("tr.cancelled"))
     }
 
     func clearPartial(_ file: CandyPlazaFile) {
@@ -631,7 +631,7 @@ final class CandyReliableTransfer {
         let disk = job?.disk ?? CandyTransferDisk(file: file, folder: folder)
         Task { @MainActor [weak self] in
             do { try await disk.clear() }
-            catch { self?.failed?(file, "无法清除断点：\(error.localizedDescription)") }
+            catch { self?.failed?(file, L10n.format("tr.clearPartialFailed", error.localizedDescription)) }
         }
     }
 
@@ -657,18 +657,18 @@ final class CandyReliableTransfer {
             while Date() < deadline {
                 try Task.checkCancellation()
                 guard isOnline() else {
-                    report(job, offset, "网络断开，等待重连…")
+                    report(job, offset, L10n.text("tr.waitingNetwork"))
                     await pause(2)
                     continue
                 }
                 let roundStart = offset
-                report(job, offset, "DHT 查询提供者（GET_PROVIDERS）…")
+                report(job, offset, L10n.text("tr.queryProviders"))
                 // The listener the user tapped is online and playing this song: try them first.
                 let owner = job.file.ownerId
                 let candidates = ((try? await findProviders?(job.file.id)) ?? [])
                     .sorted { $0.peerId == owner && $1.peerId != owner }
                 try Task.checkCancellation()
-                if candidates.isEmpty { report(job, offset, "暂无在线提供者，稍后重试…") }
+                if candidates.isEmpty { report(job, offset, L10n.text("tr.noProviders")) }
                 for candidate in candidates {
                     try Task.checkCancellation()
                     do {
@@ -681,7 +681,7 @@ final class CandyReliableTransfer {
                         try Task.checkCancellation()
                         offset = try await job.disk.durableOffset()
                         let resumed = offset - offset % Int64(candyBlockSize)
-                        report(job, offset, "\(error.localizedDescription)，将从 \(resumed / 1_048_576) MB 处续传")
+                        report(job, offset, L10n.format("tr.resumeFrom", error.localizedDescription, Int(resumed / 1_048_576)))
                     }
                 }
                 offset = try await job.disk.durableOffset()
@@ -697,7 +697,7 @@ final class CandyReliableTransfer {
             }
             try Task.checkCancellation()
             try await job.disk.close()
-            fail(job, "提供者长时间不可达，断点已保留，可稍后重试。")
+            fail(job, L10n.text("tr.unreachable"))
         } catch is CancellationError {
             try? await job.disk.close()
         } catch {
@@ -730,29 +730,29 @@ final class CandyReliableTransfer {
         let peer = makePeer(session: session, remote: candidate.peerId)
         job.peer = peer
         defer {
-            peer.shutdown(CandyTransferFailure.network("连接已结束。"))
+            peer.shutdown(CandyTransferFailure.network(L10n.text("tr.connectionEnded")))
             if job.peer === peer { job.peer = nil }
         }
         let config = RTCDataChannelConfiguration()
         config.isOrdered = true
         guard let connection = peer.connection,
               let channel = connection.dataChannel(forLabel: candyChannelLabel, configuration: config), peer.attach(channel) else {
-            throw CandyTransferFailure.network("无法创建文件通道。")
+            throw CandyTransferFailure.network(L10n.text("tr.noChannel"))
         }
         let startOffset = try await job.disk.durableOffset()
-        report(job, startOffset, "连接 …\(candidate.peerId.suffix(8))")
+        report(job, startOffset, L10n.format("tr.connectingTo", String(candidate.peerId.suffix(8))))
         let offer = try await connection.candyOffer()
         try await connection.candyApplyLocal(offer)
         await peer.gathering.wait(seconds: 5)
-        guard let local = connection.localDescription?.sdp else { throw CandyTransferFailure.network("无法生成连接描述。") }
+        guard let local = connection.localDescription?.sdp else { throw CandyTransferFailure.network(L10n.text("tr.noDescription")) }
         let offerSignal = CandySignal(to: candidate.peerId, node: candidate.node, nodeAddrs: candidate.nodeAddrs,
             session: session, kind: "offer", sdp: local)
         let answer: CandySignal = try await withCheckedThrowingContinuation { continuation in
             Task { @MainActor in self.awaitAnswer(offerSignal, continuation) }
         }
-        guard answer.from == candidate.peerId, let remoteSDP = answer.sdp else { throw CandyTransferFailure.network("应答来源不符。") }
+        guard answer.from == candidate.peerId, let remoteSDP = answer.sdp else { throw CandyTransferFailure.network(L10n.text("tr.wrongAnswer")) }
         try await connection.candyApplyRemote(RTCSessionDescription(type: .answer, sdp: remoteSDP))
-        try await peer.channelOpen.wait(seconds: 20, failure: CandyTransferFailure.network("点对点连接超时（可能需要 TURN）"))
+        try await peer.channelOpen.wait(seconds: 20, failure: CandyTransferFailure.network(L10n.text("tr.p2pTimeout")))
 
         // Resume only at verified block boundaries.
         var position = try await job.disk.durableOffset()
@@ -764,16 +764,16 @@ final class CandyReliableTransfer {
         try peer.sendControl(CandyWireMessage(t: "get", cid: job.file.id, offset: position))
         guard case .text(let first) = try await peer.inbox.next(timeout: 30),
               let meta = try? JSONDecoder().decode(CandyWireMessage.self, from: Data(first.utf8)) else {
-            throw CandyTransferFailure.network("对方协议不兼容。")
+            throw CandyTransferFailure.network(L10n.text("tr.incompatible"))
         }
-        if meta.t == "error" { throw CandyTransferFailure.network("对方拒绝：\(meta.error ?? "unknown")") }
+        if meta.t == "error" { throw CandyTransferFailure.network(L10n.format("tr.refused", meta.error ?? "unknown")) }
         let size = job.file.size
         let expectedBlocks = Int((size + Int64(candyBlockSize) - 1) / Int64(candyBlockSize))
         guard meta.t == "meta", meta.cid == job.file.id, meta.size == size, meta.blockSize == candyBlockSize,
               let blocks = meta.blocks, blocks.count == expectedBlocks else {
-            throw CandyTransferFailure.invalid("对方返回的文件描述与广场信息不一致。")
+            throw CandyTransferFailure.invalid(L10n.text("tr.metaMismatch"))
         }
-        report(job, position, "点对点传输中")
+        report(job, position, L10n.text("tr.transferring"))
         var blockIndex = Int(position / Int64(candyBlockSize))
         var blockHasher = SHA256()
         var inBlock = 0
@@ -782,10 +782,10 @@ final class CandyReliableTransfer {
             case .text(let text):
                 let control = try? JSONDecoder().decode(CandyWireMessage.self, from: Data(text.utf8))
                 if control?.t == "end" { break receiving }
-                throw CandyTransferFailure.network("传输被中止：\(control?.error ?? "unknown")")
+                throw CandyTransferFailure.network(L10n.format("tr.aborted", control?.error ?? "unknown"))
             case .binary(let data):
                 guard data.count <= candyChunkSize * 4, position + Int64(data.count) <= size else {
-                    throw CandyTransferFailure.invalid("收到越界数据。")
+                    throw CandyTransferFailure.invalid(L10n.text("tr.outOfRange"))
                 }
                 var cursor = data.startIndex
                 while cursor < data.endIndex {
@@ -801,7 +801,7 @@ final class CandyReliableTransfer {
                         let digest = blockHasher.finalize().map { String(format: "%02x", $0) }.joined()
                         guard digest == blocks[blockIndex] else {
                             try await job.disk.rewind(to: Int64(blockIndex) * Int64(candyBlockSize))
-                            throw CandyTransferFailure.invalid("第 \(blockIndex + 1) 块校验失败，换源重试")
+                            throw CandyTransferFailure.invalid(L10n.format("tr.blockFailed", Int(blockIndex + 1)))
                         }
                         blockIndex += 1
                         inBlock = 0
@@ -809,10 +809,10 @@ final class CandyReliableTransfer {
                         reportVerified(job, min(size, Int64(blockIndex) * Int64(candyBlockSize)))
                     }
                 }
-                report(job, position, "点对点传输中", force: false)
+                report(job, position, L10n.text("tr.transferring"), force: false)
             }
         }
-        guard position == size else { throw CandyTransferFailure.network("文件不完整。") }
+        guard position == size else { throw CandyTransferFailure.network(L10n.text("tr.incomplete")) }
         let url: URL
         do { url = try await job.disk.finish() }
         catch {
@@ -832,7 +832,7 @@ final class CandyReliableTransfer {
         sendSignal?(offer)
         Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 20_000_000_000)
-            self?.pendingAnswers.removeValue(forKey: session)?.resume(throwing: CandyTransferFailure.network("对方未应答"))
+            self?.pendingAnswers.removeValue(forKey: session)?.resume(throwing: CandyTransferFailure.network(L10n.text("tr.noAnswer")))
         }
     }
 
@@ -855,7 +855,7 @@ private extension RTCPeerConnection {
         try await withCheckedThrowingContinuation { continuation in
             offer(for: RTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil)) { description, error in
                 if let description { continuation.resume(returning: description) }
-                else { continuation.resume(throwing: error ?? CandyTransferFailure.network("创建连接失败。")) }
+                else { continuation.resume(throwing: error ?? CandyTransferFailure.network(L10n.text("tr.createFailed"))) }
             }
         }
     }
@@ -864,7 +864,7 @@ private extension RTCPeerConnection {
         try await withCheckedThrowingContinuation { continuation in
             answer(for: RTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil)) { description, error in
                 if let description { continuation.resume(returning: description) }
-                else { continuation.resume(throwing: error ?? CandyTransferFailure.network("应答连接失败。")) }
+                else { continuation.resume(throwing: error ?? CandyTransferFailure.network(L10n.text("tr.answerFailed"))) }
             }
         }
     }
@@ -964,7 +964,7 @@ final class CandyInbox: @unchecked Sendable {
         if case .binary(let data) = item { bytes += data.count }
         let overflow = bytes > 33_554_432
         lock.unlock()
-        if overflow { fail(CandyTransferFailure.network("接收缓冲已满，正在恢复。")) }
+        if overflow { fail(CandyTransferFailure.network(L10n.text("tr.bufferFull"))) }
     }
 
     func fail(_ error: Error) {
@@ -1012,7 +1012,7 @@ final class CandyInbox: @unchecked Sendable {
         guard let pending = waiter, pending.id == id else { lock.unlock(); return }
         waiter = nil
         lock.unlock()
-        pending.continuation.resume(throwing: CandyTransferFailure.network("对方长时间无响应"))
+        pending.continuation.resume(throwing: CandyTransferFailure.network(L10n.text("tr.noResponse")))
     }
 }
 
@@ -1048,7 +1048,7 @@ final class CandyRTCPeer: NSObject, RTCPeerConnectionDelegate, RTCDataChannelDel
     @MainActor func sendControl(_ message: CandyWireMessage) throws {
         let bytes = try JSONEncoder().encode(message)
         guard channel?.readyState == .open, channel?.sendData(RTCDataBuffer(data: bytes, isBinary: false)) == true else {
-            throw CandyTransferFailure.network("控制消息发送失败。")
+            throw CandyTransferFailure.network(L10n.text("tr.controlFailed"))
         }
     }
 
@@ -1075,12 +1075,12 @@ final class CandyRTCPeer: NSObject, RTCPeerConnectionDelegate, RTCDataChannelDel
             iceState = newState
             switch newState {
             case .failed, .closed:
-                inbox.fail(CandyTransferFailure.network("点对点连接中断"))
-                channelOpen.fail(CandyTransferFailure.network("点对点连接失败"))
+                inbox.fail(CandyTransferFailure.network(L10n.text("tr.p2pInterrupted")))
+                channelOpen.fail(CandyTransferFailure.network(L10n.text("tr.p2pFailed")))
             case .disconnected:
                 // Brief disconnects can heal; a network switch does not.
                 try? await Task.sleep(nanoseconds: 4_000_000_000)
-                if iceState == .disconnected { inbox.fail(CandyTransferFailure.network("点对点连接中断")) }
+                if iceState == .disconnected { inbox.fail(CandyTransferFailure.network(L10n.text("tr.p2pInterrupted"))) }
             default: break
             }
         }
@@ -1091,8 +1091,8 @@ final class CandyRTCPeer: NSObject, RTCPeerConnectionDelegate, RTCDataChannelDel
         Task { @MainActor in
             if state == .open { channelOpen.succeed() }
             else if state == .closed {
-                inbox.fail(CandyTransferFailure.network("文件通道已关闭"))
-                channelOpen.fail(CandyTransferFailure.network("文件通道已关闭"))
+                inbox.fail(CandyTransferFailure.network(L10n.text("tr.channelClosed")))
+                channelOpen.fail(CandyTransferFailure.network(L10n.text("tr.channelClosed")))
             }
         }
     }

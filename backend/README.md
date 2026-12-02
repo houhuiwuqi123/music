@@ -66,6 +66,7 @@ go build -o server.exe .
 | `-web-dir` | 可选：直接托管 `web/dist`。 |
 | `STUN_URLS`、`TURN_URLS`、`TURN_REST_SECRET` | ICE 配置。TURN 采用 coturn REST 凭据，有效期 1 小时，见 `deploy/compose.yaml`。 |
 | `-geoip-db`、`-trusted-proxies` | 本地 MMDB 地区查询（不调用外部服务）。回环地址默认视为可信代理。 |
+| `-moderation-dir` / `MODERATION_DIR` | 广场审核文件目录，默认 `./state`（与节点身份同目录）。见下文“广场审核”。 |
 | `-ip2region` / `IP2REGION_DB` | 可选：ip2region xdb 文件（IPv4、IPv6，逗号分隔），国内 IP 精确到城市。文件缺失时节点只用 GeoLite2 并在日志中提示。 |
 
 需要放行的端口：单节点只需 443/tcp（建议只放行 Cloudflare IP 段）；多节点时再放行 4001/tcp、4001/udp。nginx 模板见 `deploy/nginx.conf`，systemd 模板见 `webtrc.service`。
@@ -82,7 +83,22 @@ go build -o server.exe .
 | `GET /api/ice` | 给浏览器使用的 `{"iceServers":[…]}` |
 | `GET /api/whoami` | `{"region":"广东-广州","geo":[23.1,113.3]}`，浏览器写进自己的公告（`geo` 是 GeoIP 城市坐标，取整到 0.1°，未知时为 null） |
 | `GET /api/plaza` | 当前广场快照（调试用） |
+| `POST /api/report` | App 内举报：`{"body","sig","pub"}`，`body` 为 `{"v":1,"reporter","target","reason","name","title","time"}`，以 `auru-report:` 前缀用举报人 Ed25519 密钥签名。返回 `{"ok":true,"hidden":bool}` |
 | `GET /ws` | iOS 网关 WebSocket（见下文） |
+
+## 广场审核（无需后台）
+
+App Store 要求用户生成内容可举报、可拉黑、开发者能处理。节点用 `-moderation-dir` 目录里的三个纯文本文件完成，不需要管理界面：
+
+| 文件 | 作用 |
+|---|---|
+| `reports.jsonl` | 每条举报一行 JSON（举报人、被举报人 peer ID、原因、对方昵称和歌名、时间、累计举报人数）。定期查看：`tail -n 50 state/reports.jsonl`。建议最长保留 12 个月（隐私政策中的承诺）。 |
+| `banned.txt` | 永久封禁：每行一个 peer ID，`#` 后为注释。保存后 15 秒内生效，无需重启；被封禁者立即从广场移除，其公告不再接受和转发。删除该行即解封。 |
+| `banned-words.txt` | 可选：每行一个词，昵称包含其中任一词的公告会被拒绝（不区分大小写）。 |
+
+自动隐藏：24 小时内被 3 个不同用户举报的人会被自动隐藏，直到最后一次举报满 24 小时。每个举报人每小时最多 20 次举报，举报必须由举报人自己的密钥签名。拉黑只保存在用户手机上，不经过节点。
+
+处理流程：看 `reports.jsonl` → 确认违规就把 `target` 的 peer ID 加进 `banned.txt`。多节点部署时每台节点各自读取自己的文件，封禁名单需要同步到每台（例如用 rsync 或放到共享目录）。
 
 ## libp2p 协议
 
@@ -123,7 +139,7 @@ S→C {"type":"plaza-update","entry"} / {"type":"plaza-remove","peerId"} / {"typ
 
 ## 测试
 
-- `go test ./...`：公告签名与防篡改、CID/peer ID 固定向量；两节点场景下 iOS 终端公告 → 跨节点 gossip → 跨节点 GET_PROVIDERS → 跨节点 offer/answer → 断线后的离线标记与 unreachable；浏览器式 DHT 客户端通过 circuit 地址 PROVIDE 后可被查到；`/api/bootstrap`。
+- `go test ./...`：举报阈值自动隐藏、封禁名单和敏感词热加载、举报签名与频率限制；公告签名与防篡改、CID/peer ID 固定向量；两节点场景下 iOS 终端公告 → 跨节点 gossip → 跨节点 GET_PROVIDERS → 跨节点 offer/answer → 断线后的离线标记与 unreachable；浏览器式 DHT 客户端通过 circuit 地址 PROVIDE 后可被查到；`/api/bootstrap`。
 - `web/`：`npm test`。其中 transfer 测试覆盖分片、块校验、整文件校验、断点续传和坏块拒绝；interop 测试会编译并启动真实的节点二进制，在 Node 里运行真实的 js-libp2p 网页端，再模拟一个 iOS 终端，把发布、发现、信令完整走一遍。
 - iOS：`node scripts/verify-candy-connection.cjs`（Windows 下可运行的源码一致性检查；加 `--live` 会检查线上网关握手）；在 macOS 上运行 `node scripts/verify-candy-disk.cjs`（编译生产代码，验证编解码向量、签名互通和磁盘断点）和 `node scripts/verify-candy-ios.cjs`。
 

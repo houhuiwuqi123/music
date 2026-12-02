@@ -209,7 +209,8 @@ func (n *Node) validateGossip(_ context.Context, _ peer.ID, msg *pubsub.Message)
 		return pubsub.ValidationReject
 	}
 	body, err := n.Plaza.Check(env, time.Now())
-	if errors.Is(err, errStale) {
+	if errors.Is(err, errStale) || IsBlocked(err) {
+		// Blocked here is this node's moderation decision, not misbehaviour of the relaying peer.
 		return pubsub.ValidationIgnore
 	} else if err != nil {
 		return pubsub.ValidationReject

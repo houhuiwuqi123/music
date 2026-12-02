@@ -26,6 +26,9 @@ struct MusicPlayerApp: App {
                 .environmentObject(dataStore)
                 .environmentObject(settings)
                 .environmentObject(plaza)
+                // Arabic lays the whole app out right to left; dates and numbers follow the app language.
+                .environment(\.layoutDirection, settings.language.isRightToLeft ? .rightToLeft : .leftToRight)
+                .environment(\.locale, settings.language.locale)
                 .preferredColorScheme(.dark)
         }
     }

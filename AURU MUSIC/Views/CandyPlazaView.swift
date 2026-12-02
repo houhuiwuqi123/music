@@ -17,6 +17,8 @@ struct CandyPlazaView: View {
 
     private static let pageSize = 10
     @State private var showsProfile = false
+    @State private var blockCandidate: CandyPlazaListening?
+    @State private var reportResult: String?
 
     private var visibleListeners: [CandyPlazaListening] {
         let search = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -109,6 +111,10 @@ struct CandyPlazaView: View {
     }
 
     var body: some View {
+        if plaza.rulesAccepted { plazaBody } else { CandyRulesGate() }
+    }
+
+    private var plazaBody: some View {
         ScrollView {
             VStack(spacing: 16) {
                 header
@@ -133,8 +139,28 @@ struct CandyPlazaView: View {
             if let selectedPlace, !places.contains(selectedPlace) { self.selectedPlace = nil }
         }
         .sheet(isPresented: $showsProfile) { CandyProfileView() }
+        .alert(settings.format("mod.blockTitle", blockCandidate?.ownerName ?? ""), isPresented: Binding(
+            get: { blockCandidate != nil },
+            set: { if !$0 { blockCandidate = nil } }
+        )) {
+            Button(settings.text("mod.block"), role: .destructive) {
+                if let listener = blockCandidate { plaza.block(peerID: listener.clientId, name: listener.ownerName) }
+                blockCandidate = nil
+            }
+            Button(settings.text("cancel"), role: .cancel) { blockCandidate = nil }
+        } message: {
+            Text(settings.text("mod.blockMessage"))
+        }
+        .alert(settings.text("mod.report"), isPresented: Binding(
+            get: { reportResult != nil },
+            set: { if !$0 { reportResult = nil } }
+        )) {
+            Button(settings.text("ok"), role: .cancel) { reportResult = nil }
+        } message: {
+            Text(reportResult ?? "")
+        }
         .confirmationDialog(
-            "歌曲",
+            settings.text("pz.song"),
             isPresented: Binding(
                 get: { selectedFile != nil },
                 set: { if !$0 { selectedFile = nil } }
@@ -142,18 +168,18 @@ struct CandyPlazaView: View {
             titleVisibility: .visible
         ) {
             if let selectedFile {
-                Button("下载") {
+                Button(settings.text("pz.download")) {
                     plaza.download(selectedFile)
                     self.selectedFile = nil
                 }
-                Button("取消", role: .cancel) { self.selectedFile = nil }
+                Button(settings.text("cancel"), role: .cancel) { self.selectedFile = nil }
             }
         } message: {
             if let selectedFile {
-                Text("是否接收来自「\(selectedFile.ownerName)」的文件「\(selectedFile.name)」（\(Self.formatSize(selectedFile.size))）？")
+                Text(settings.format("pz.downloadConfirm", selectedFile.ownerName, selectedFile.name, Self.formatSize(selectedFile.size)))
             }
         }
-        .alert("广场", isPresented: Binding(
+        .alert(settings.text("plaza"), isPresented: Binding(
             get: { plaza.errorMessage != nil },
             set: { if !$0 { plaza.dismissError() } }
         )) {
@@ -185,7 +211,7 @@ struct CandyPlazaView: View {
     private var searchBar: some View {
         HStack(spacing: 9) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-            TextField("搜索歌曲、艺人、用户或地区…", text: $query)
+            TextField(settings.text("pz.searchPlaceholder"), text: $query)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
             if !query.isEmpty {
@@ -226,7 +252,7 @@ struct CandyPlazaView: View {
                     .padding(12)
             }
             if visibleListeners.isEmpty {
-                Text(plaza.connectionState == .connected ? "暂时没有人在线" : plaza.connectionState.title)
+                Text(plaza.connectionState == .connected ? settings.text("pz.nobodyOnline") : plaza.connectionState.title)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
@@ -264,7 +290,7 @@ struct CandyPlazaView: View {
         .buttonStyle(.plain)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("缩放地球")
+        .accessibilityLabel(settings.text("pz.zoom"))
     }
 
     private func placeChip(_ key: String) -> some View {
@@ -274,15 +300,15 @@ struct CandyPlazaView: View {
             Circle()
                 .fill(playing ? Color.purple : Color.gray)
                 .frame(width: 7, height: 7)
-            Text(people.first?.region ?? "所选地点").font(.caption.weight(.semibold)).lineLimit(1)
-            Text("\(people.count)人").font(.caption2).foregroundStyle(.secondary)
+            Text(people.first?.region ?? settings.text("pz.selectedPlace")).font(.caption.weight(.semibold)).lineLimit(1)
+            Text(settings.format("pz.peopleCount", people.count)).font(.caption2).foregroundStyle(.secondary)
             Button {
                 withAnimation { selectedPlace = nil }
             } label: {
                 Image(systemName: "xmark").font(.caption2.weight(.bold))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("取消选择地点")
+            .accessibilityLabel(settings.text("pz.clearPlace"))
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
@@ -295,20 +321,20 @@ struct CandyPlazaView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 if selectedPlace != nil {
-                    Label(listedListeners.first?.region ?? "所选地点", systemImage: "mappin.and.ellipse").font(.headline)
+                    Label(listedListeners.first?.region ?? settings.text("pz.selectedPlace"), systemImage: "mappin.and.ellipse").font(.headline)
                     Spacer()
                     shuffleButton
-                    Button("全部") { withAnimation { selectedPlace = nil } }
+                    Button(settings.text("pz.all")) { withAnimation { selectedPlace = nil } }
                         .font(.caption.weight(.semibold))
                 } else {
-                    Text("在线用户").font(.headline)
+                    Text(settings.text("pz.onlineUsers")).font(.headline)
                     Spacer()
                     shuffleButton
                     Text("\(visibleListeners.count)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 }
             }
             if listedListeners.isEmpty {
-                Text(query.isEmpty ? "还没有人在广场分享歌曲" : "没有匹配的用户")
+                Text(query.isEmpty ? settings.text("pz.noShares") : settings.text("pz.noMatch"))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .padding(.vertical, 8)
@@ -325,7 +351,9 @@ struct CandyPlazaView: View {
                         player.pause()
                         plaza.listen(file)
                     },
-                    download: { selectedFile = listener.file }
+                    download: { selectedFile = listener.file },
+                    report: { reason in Task { await report(listener, reason: reason) } },
+                    block: { blockCandidate = listener }
                 )
             }
         }
@@ -339,30 +367,30 @@ struct CandyPlazaView: View {
             Button {
                 withAnimation(.easeInOut(duration: 0.25)) { shuffleSeed = Int.random(in: 1...Int.max) }
             } label: {
-                Label("随机", systemImage: "shuffle")
+                Label(settings.text("pz.shuffle"), systemImage: "shuffle")
                     .font(.caption.weight(.semibold))
                     .padding(.horizontal, 9)
                     .padding(.vertical, 5)
                     .background(Color.purple.opacity(0.14), in: Capsule())
             }
             .buttonStyle(.plain)
-            .accessibilityHint("随机显示另外 \(Self.pageSize) 位用户")
+            .accessibilityHint(settings.format("pz.shuffleHint", Self.pageSize))
         }
     }
 
     private var receiveHistory: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("接收记录").font(.headline)
+                Text(settings.text("pz.history")).font(.headline)
                 Spacer()
                 if !plaza.receiveHistory.isEmpty {
-                    Button("清除记录") { plaza.clearReceiveHistory() }
+                    Button(settings.text("pz.clearHistory")) { plaza.clearReceiveHistory() }
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                 }
             }
             if plaza.receiveHistory.isEmpty {
-                Text("还没有接收过文件")
+                Text(settings.text("pz.noHistory"))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -374,7 +402,8 @@ struct CandyPlazaView: View {
                             .foregroundStyle(.purple)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(entry.name).font(.subheadline.weight(.semibold)).lineLimit(1)
-                            Text("来自 \(entry.fromName ?? "匿名访客") · \(Self.formatSize(entry.size)) · \(entry.time.formatted(date: .abbreviated, time: .shortened))")
+                            Text(settings.format("pz.fromLine", entry.fromName ?? settings.text("pz.anonymous"), Self.formatSize(entry.size),
+                                                 entry.time.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(settings.language.locale))))
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
@@ -386,7 +415,7 @@ struct CandyPlazaView: View {
                             }
                             importButton(entry, url: url)
                         } else {
-                            Text("文件已移除")
+                            Text(settings.text("pz.fileRemoved"))
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         }
@@ -404,7 +433,7 @@ struct CandyPlazaView: View {
     @ViewBuilder
     private func importButton(_ entry: CandyPlazaHistory, url: URL) -> some View {
         if isInLibrary(url) {
-            Text("已导入")
+            Text(settings.text("pz.imported"))
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(.green)
                 .padding(.horizontal, 8)
@@ -420,7 +449,7 @@ struct CandyPlazaView: View {
                     _ = importing.remove(entry.id)
                 }
             } label: {
-                Label("导入", systemImage: "folder.badge.plus")
+                Label(settings.text("pz.import"), systemImage: "folder.badge.plus")
                     .font(.caption2.weight(.bold))
                     .padding(.horizontal, 9)
                     .padding(.vertical, 5)
@@ -453,10 +482,10 @@ struct CandyPlazaView: View {
                             case .downloading:
                                 ProgressView(value: download.progress)
                                 Text("\(Int(download.progress * 100))%").font(.caption.monospacedDigit())
-                                Button("取消") { plaza.cancelDownload(download.id) }
+                                Button(settings.text("cancel")) { plaza.cancelDownload(download.id) }
                             case .failed:
-                                Button("重试") { plaza.retryDownload(download.file) }
-                                Button("清除断点") { plaza.clearDownloadPartial(download.file) }
+                                Button(settings.text("pz.retry")) { plaza.retryDownload(download.file) }
+                                Button(settings.text("pz.clearPartial")) { plaza.clearDownloadPartial(download.file) }
                             case .complete:
                                 EmptyView()
                             }
@@ -467,6 +496,14 @@ struct CandyPlazaView: View {
                     .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
                 }
             }
+        }
+    }
+
+    private func report(_ listener: CandyPlazaListening, reason: CandyReportReason) async {
+        if let error = await plaza.report(listener, reason: reason) {
+            reportResult = settings.format("mod.reportFailed", error)
+        } else {
+            reportResult = settings.text("mod.reported")
         }
     }
 
@@ -490,6 +527,9 @@ private struct CandyListenerRow: View {
     let locate: (() -> Void)?
     let listen: () -> Void
     let download: () -> Void
+    let report: (CandyReportReason) -> Void
+    let block: () -> Void
+    @EnvironmentObject private var settings: AppSettings
 
     private var isDownloading: Bool {
         if case .downloading = transfer?.state { return true }
@@ -505,7 +545,7 @@ private struct CandyListenerRow: View {
                 HStack(spacing: 5) {
                     Text(listener.ownerName).font(.subheadline.weight(.semibold)).lineLimit(1)
                     Button { locate?() } label: {
-                        Text(listener.region ?? "地区未知").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                        Text(listener.region ?? settings.text("pz.unknownRegion")).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                     }
                     .buttonStyle(.plain)
                     .disabled(locate == nil)
@@ -534,7 +574,26 @@ private struct CandyListenerRow: View {
             }
             .buttonStyle(.plain)
             .disabled(listener.file == nil || listener.isOffline || isDownloading || isDownloaded)
-            .accessibilityLabel("下载")
+            .accessibilityLabel(settings.text("pz.download"))
+            Menu {
+                Menu {
+                    ForEach(CandyReportReason.allCases) { reason in
+                        Button(settings.text(reason.titleKey)) { report(reason) }
+                    }
+                } label: {
+                    Label(settings.text("mod.report"), systemImage: "exclamationmark.bubble")
+                }
+                Button(role: .destructive, action: block) {
+                    Label(settings.text("mod.block"), systemImage: "nosign")
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 24, height: 32)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel(settings.text("mod.more"))
         }
         .padding(10)
         .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 14))
@@ -575,6 +634,7 @@ private struct CandyListenButton: View {
     let unavailable: Bool
     let enabled: Bool
     let listen: () -> Void
+    @EnvironmentObject private var settings: AppSettings
 
     static func isSong(_ name: String) -> Bool {
         LocalMusicLibrary.supportedAudioExtensions.contains(URL(fileURLWithPath: name).pathExtension.lowercased())
@@ -604,9 +664,9 @@ private struct CandyListenButton: View {
                 } else if isCurrent {
                     CandyEqualizer(animating: preview.phase == .playing)
                 } else if unavailable {
-                    Text("不可传输")
+                    Text(settings.text("pz.unavailable"))
                 } else {
-                    Label("听听看", systemImage: "play.fill")
+                    Label(settings.text("pz.listen"), systemImage: "play.fill")
                 }
             }
             .font(.caption.weight(.bold))
@@ -619,14 +679,14 @@ private struct CandyListenButton: View {
         .buttonStyle(.plain)
         .disabled(!usable)
         .animation(.easeInOut(duration: 0.2), value: isCurrent)
-        .accessibilityLabel(isCurrent ? (preview.phase == .playing ? "暂停试听" : "继续试听") : "听听看")
+        .accessibilityLabel(isCurrent ? settings.text(preview.phase == .playing ? "pz.pausePreview" : "pz.resumePreview") : settings.text("pz.listen"))
         .onChange(of: preview.phase) { phase in
             // With no progress panel, a failed preview (e.g. Ogg, checksum mismatch) is explained once here.
             guard isCurrent, case .failed(let message) = phase else { return }
             failure = message
         }
-        .alert("听听看", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("好", role: .cancel) { failure = nil }
+        .alert(settings.text("pz.listen"), isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+            Button(settings.text("ok"), role: .cancel) { failure = nil }
         } message: {
             Text(failure ?? "")
         }
@@ -673,13 +733,14 @@ private struct CandyProfileView: View {
     @State private var removesAvatar = false
     @State private var loading = false
     @State private var profileError: String?
+    @EnvironmentObject private var settings: AppSettings
 
     var body: some View {
         NavigationStack {
             Form {
-                TextField("昵称", text: $name)
+                TextField(settings.text("pz.nickname"), text: $name)
                 PhotosPicker(selection: $photo, matching: .images) {
-                    Label("选择头像", systemImage: "photo")
+                    Label(settings.text("pz.chooseAvatar"), systemImage: "photo")
                 }
                 if let image {
                     Image(uiImage: image).resizable().scaledToFit().frame(height: 100)
@@ -687,7 +748,7 @@ private struct CandyProfileView: View {
                           let data = Data(base64Encoded: encoded), let avatar = UIImage(data: data) {
                     Image(uiImage: avatar).resizable().scaledToFit().frame(height: 100)
                 }
-                Button("移除头像", role: .destructive) {
+                Button(settings.text("pz.removeAvatar"), role: .destructive) {
                     image = nil
                     photo = nil
                     removesAvatar = true
@@ -695,13 +756,13 @@ private struct CandyProfileView: View {
                 if loading { ProgressView() }
                 if let profileError { Text(profileError).foregroundStyle(.red) }
             }
-            .navigationTitle("广场资料")
+            .navigationTitle(settings.text("pz.profileTitle"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
+                    Button(settings.text("cancel")) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("保存") {
+                    Button(settings.text("save")) {
                         if plaza.updateProfile(name: name, image: image, removeAvatar: removesAvatar) {
                             dismiss()
                         } else {
@@ -728,7 +789,7 @@ private struct CandyProfileView: View {
                     profileError = nil
                 } catch {
                     guard photo == item else { return }
-                    profileError = "无法加载头像：\(error.localizedDescription)"
+                    profileError = settings.format("pz.avatarLoadFailed", error.localizedDescription)
                 }
                 loading = false
             }

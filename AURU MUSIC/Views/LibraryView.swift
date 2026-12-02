@@ -83,7 +83,7 @@ struct LibraryView: View {
                         .font(.system(size: 20))
                         .foregroundStyle(.white)
                     Spacer()
-                    Image(systemName: "chevron.right")
+                    Image(systemName: "chevron.forward")
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.35))
                         .padding(.trailing, 6)

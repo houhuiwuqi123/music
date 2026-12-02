@@ -30,13 +30,15 @@ struct SettingsView: View {
                 Section(settings.text("notifications")) {
                     Toggle(settings.text("notifications"), isOn: $settings.notificationsEnabled)
                 }
-                Section("广场") {
-                    Toggle("公开正在听并分享歌曲", isOn: Binding(
+                Section(settings.text("plaza")) {
+                    Toggle(settings.text("pz.shareToggle"), isOn: Binding(
                         get: { plaza.sharesListening },
                         set: { plaza.setSharesListening($0) }
                     ))
-                    Text("默认开启。其他在线用户可以下载当前歌曲；关闭后停止公开和分享。仅分享你有权分享的音乐。")
+                    Text(settings.text("pz.shareFooter"))
                         .font(.caption).foregroundStyle(.secondary)
+                    NavigationLink(settings.text("mod.blockedUsers")) { CandyBlockedListView() }
+                    NavigationLink(settings.text("rules.link")) { CandyRulesDocumentView() }
                 }
 
                 Section(settings.text("about")) {

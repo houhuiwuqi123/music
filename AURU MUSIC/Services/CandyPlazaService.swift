@@ -59,7 +59,7 @@ struct CandyPlazaDownload: Identifiable {
     var progress: Double
     var state: State
     var localURL: URL?
-    var status = "查找提供者"
+    var status = L10n.text("pz.findProvider")
 }
 
 // MARK: - Wire types (see backend/README.md)
@@ -368,9 +368,9 @@ final class CandyPlazaService: ObservableObject {
         case connecting, connected, disconnected
         var title: String {
             switch self {
-            case .connecting: return "连线中"
-            case .connected: return "在线"
-            case .disconnected: return "离线"
+            case .connecting: return L10n.text("pz.connecting")
+            case .connected: return L10n.text("pz.online")
+            case .disconnected: return L10n.text("pz.offline")
             }
         }
     }
@@ -389,6 +389,10 @@ final class CandyPlazaService: ObservableObject {
     @Published private(set) var peerID = ""
     /// Files 听听看 found nobody able to send (file ID → when it gave up); cleared after a minute.
     @Published private(set) var unavailableFiles: [String: Date] = [:]
+    /// People this user blocked; they and their songs never show.
+    @Published private(set) var blockedPeers: [CandyBlockedPeer] = CandyModeration.loadBlocked()
+    /// The Plaza connects (and publishes anything) only after the community rules were accepted.
+    @Published private(set) var rulesAccepted = UserDefaults.standard.bool(forKey: CandyModeration.rulesKey)
     /// Listen-while-downloading player for plaza songs.
     let preview = CandyPreviewPlayer()
 
@@ -466,14 +470,14 @@ final class CandyPlazaService: ObservableObject {
         }
         engine.completed = { [weak self] file, url in
             guard let self else { return }
-            self.downloads[file.id] = CandyPlazaDownload(file: file, progress: 1, state: .complete, localURL: url, status: "已完成")
+            self.downloads[file.id] = CandyPlazaDownload(file: file, progress: 1, state: .complete, localURL: url, status: L10n.text("pz.completed"))
             self.preview.completed(file.id, url: url)
             guard !self.receiveHistory.contains(where: { $0.localURL == url }) else { return }
             self.receiveHistory.insert(CandyPlazaHistory(name: url.lastPathComponent, size: file.size, time: Date(),
                 fromName: file.ownerName, fileID: file.id, localURL: url), at: 0)
             self.receiveHistory = Array(self.receiveHistory.prefix(100))
             do { self.userDefaults.set(try self.encoder.encode(self.receiveHistory), forKey: "candy_receive_log") }
-            catch { self.errorMessage = "记录无法保存：\(error.localizedDescription)" }
+            catch { self.errorMessage = L10n.format("pz.err.historySave", error.localizedDescription) }
         }
         engine.failed = { [weak self] file, message in
             guard let self else { return }
@@ -509,16 +513,16 @@ final class CandyPlazaService: ObservableObject {
 
     init() {
         let defaults = UserDefaults.standard
-        let initialNickname = defaults.string(forKey: "candy_nickname") ?? "游客\(Int.random(in: 1000...9999))"
+        let initialNickname = defaults.string(forKey: "candy_nickname") ?? "\(L10n.text("pz.guest"))\(Int.random(in: 1000...9999))"
         let initialAvatar = defaults.string(forKey: "candy_avatar")
-        let initialSharesListening = defaults.object(forKey: "candy_shares_listening") as? Bool ?? true
+        let initialSharesListening = defaults.object(forKey: "candy_shares_listening") as? Bool ?? false
         let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
         let initialDownloadFolder = documents.appendingPathComponent("Candy Downloads", isDirectory: true)
         var initialHistory: [CandyPlazaHistory] = []
         var initialErrorMessage: String?
         if let data = defaults.data(forKey: "candy_receive_log") {
             do { initialHistory = Array(try JSONDecoder().decode([CandyPlazaHistory].self, from: data).prefix(100)) }
-            catch { initialErrorMessage = "接收记录无法读取：\(error.localizedDescription)" }
+            catch { initialErrorMessage = L10n.format("pz.err.historyRead", error.localizedDescription) }
         }
         var cachedNodes: [CandyNodeInfo] = []
         if let data = defaults.data(forKey: "candy_bootstrap_nodes"),
@@ -542,6 +546,7 @@ final class CandyPlazaService: ObservableObject {
     // MARK: Lifecycle
 
     func start() {
+        guard rulesAccepted else { return }
         guard !hasStarted else {
             if connectionState == .disconnected { reconnectNow() }
             return
@@ -551,7 +556,7 @@ final class CandyPlazaService: ObservableObject {
             identity = key
             peerID = CandyCodec.peerID(key.publicKey)
         } catch {
-            errorMessage = "无法读取广场身份：\(error.localizedDescription)"
+            errorMessage = L10n.format("pz.err.identity", error.localizedDescription)
             return
         }
         hasStarted = true
@@ -578,12 +583,59 @@ final class CandyPlazaService: ObservableObject {
             repeating(seconds: 25) { service in
                 service.socket?.sendPing { error in
                     guard error != nil else { return }
-                    Task { @MainActor in service.connectionLost("心跳失败") }
+                    Task { @MainActor in service.connectionLost(L10n.text("pz.err.heartbeat")) }
                 }
             },
             repeating(seconds: 1) { $0.expireOffline() },
         ]
         openSocket()
+    }
+
+    // MARK: Community rules, blocking and reports
+
+    func acceptRules(sharesListening share: Bool) {
+        rulesAccepted = true
+        userDefaults.set(true, forKey: CandyModeration.rulesKey)
+        if share != sharesListening {
+            sharesListening = share
+            userDefaults.set(share, forKey: "candy_shares_listening")
+        }
+        start()
+        synchronizeShare()
+    }
+
+    func isBlocked(_ peerID: String) -> Bool { blockedPeers.contains { $0.id == peerID } }
+
+    func block(peerID: String, name: String) {
+        guard !isBlocked(peerID) else { return }
+        blockedPeers.insert(CandyBlockedPeer(id: peerID, name: name, date: Date()), at: 0)
+        CandyModeration.saveBlocked(blockedPeers)
+        if let file = preview.file, file.ownerId == peerID { preview.stop() }
+        rebuildListeners()
+    }
+
+    func unblock(peerID: String) {
+        blockedPeers.removeAll { $0.id == peerID }
+        CandyModeration.saveBlocked(blockedPeers)
+        rebuildListeners()
+    }
+
+    /// Reports someone to the node and blocks them on this device right away.
+    /// Returns nil when the node accepted the report, otherwise the error to show.
+    func report(_ listener: CandyPlazaListening, reason: CandyReportReason) async -> String? {
+        block(peerID: listener.clientId, name: listener.ownerName)
+        do {
+            let key = try identity ?? CandyCodec.loadIdentity()
+            let reporter = CandyCodec.peerID(key.publicKey)
+            let now = Int64(Date().timeIntervalSince1970 * 1000) + clockOffsetMs
+            let song = listener.artist.isEmpty ? listener.title : "\(listener.title) · \(listener.artist)"
+            let body = CandyReportBody(reporter: reporter, target: listener.clientId, reason: reason.rawValue,
+                name: String(listener.ownerName.prefix(40)), title: String(song.prefix(300)), note: nil, time: now)
+            try await CandyModeration.send(try CandyModeration.envelope(body, key: key), bootstrap: Self.bootstrapURL)
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
     }
 
     func stop() {
@@ -661,7 +713,7 @@ final class CandyPlazaService: ObservableObject {
             self.handshakeTimeout = Task { @MainActor [weak self, weak task] in
                 do { try await Task.sleep(nanoseconds: 15_000_000_000) } catch { return }
                 guard let self, let task, self.socket === task, self.connectionState != .connected else { return }
-                self.connectionLost("节点 15 秒内未完成握手")
+                self.connectionLost(L10n.text("pz.err.handshake"))
             }
             self.receive(from: task)
         }
@@ -727,14 +779,14 @@ final class CandyPlazaService: ObservableObject {
                 let signature = try identity.signature(for: Data((CandyCodec.authPrefix + nonce + ":" + nodeID).utf8))
                 send(CandyGatewayMessage(type: "hello", publicKey: identity.publicKey.rawRepresentation.base64EncodedString(),
                     signature: signature.base64EncodedString()))
-            } catch { connectionLost("无法签名登录：\(error.localizedDescription)") }
+            } catch { connectionLost(L10n.format("pz.err.signLogin", error.localizedDescription)) }
         case "welcome":
             handshakeTimeout?.cancel()
             node = event.node
             region = event.region
             geo = event.geo.flatMap { $0.count == 2 ? $0 : nil }
             if let servers = event.iceServers, !servers.isEmpty { iceServers = servers }
-            if event.peerId != peerID { errorMessage = "节点返回的身份与本机不一致。" }
+            if event.peerId != peerID { errorMessage = L10n.text("pz.err.identityMismatch") }
             connectionState = .connected
             failures = 0
             replaceEntries(event.entries ?? [])
@@ -773,10 +825,14 @@ final class CandyPlazaService: ObservableObject {
                         await self.refreshBootstrap()
                         // Only retry when the correction changed, so a persistent failure cannot loop.
                         if abs(self.clockOffsetMs - before) > 2000 { self.announce() }
-                        else { self.errorMessage = "广场发布被节点拒绝：本机时间与节点相差过大，请开启自动设置时间。" }
+                        else { self.errorMessage = L10n.text("pz.err.clock") }
                     }
+                } else if error.contains("blocked") {
+                    errorMessage = L10n.text("pz.err.blocked")
+                } else if error.contains("name is not allowed") {
+                    errorMessage = L10n.text("pz.err.nameBlocked")
                 } else {
-                    errorMessage = "广场发布被节点拒绝：\(error)"
+                    errorMessage = L10n.format("pz.err.rejected", error)
                 }
             }
         default: break
@@ -801,7 +857,7 @@ final class CandyPlazaService: ObservableObject {
         node = nil
         let finds = pendingFinds
         pendingFinds.removeAll()
-        finds.values.forEach { $0.resume(throwing: CandyTransferFailure.network("与节点的连接已断开")) }
+        finds.values.forEach { $0.resume(throwing: CandyTransferFailure.network(L10n.text("pz.err.disconnected"))) }
     }
 
     private func scheduleReconnect() {
@@ -821,7 +877,7 @@ final class CandyPlazaService: ObservableObject {
             guard error != nil, let service = self else { return }
             Task { @MainActor in
                 guard service.socket === socket else { return }
-                service.connectionLost("发送失败")
+                service.connectionLost(L10n.text("pz.err.sendFailed"))
             }
         }
     }
@@ -830,7 +886,7 @@ final class CandyPlazaService: ObservableObject {
 
     /// GET_PROVIDERS for a CID, executed by the node (which expands delegate providers).
     private func findProviders(_ cid: String) async throws -> [CandyCandidate] {
-        guard connectionState == .connected else { throw CandyTransferFailure.network("与节点的连接已断开") }
+        guard connectionState == .connected else { throw CandyTransferFailure.network(L10n.text("pz.err.disconnected")) }
         let id = UUID().uuidString.lowercased()
         // The continuation body is not main-actor isolated: register through a main-actor hop.
         return try await withCheckedThrowingContinuation { continuation in
@@ -840,14 +896,14 @@ final class CandyPlazaService: ObservableObject {
 
     private func registerFind(_ id: String, cid: String, _ continuation: CheckedContinuation<[CandyCandidate], Error>) {
         guard connectionState == .connected, socket != nil else {
-            continuation.resume(throwing: CandyTransferFailure.network("与节点的连接已断开"))
+            continuation.resume(throwing: CandyTransferFailure.network(L10n.text("pz.err.disconnected")))
             return
         }
         pendingFinds[id] = continuation
         send(CandyGatewayMessage(type: "find", id: id, cid: cid))
         Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 30_000_000_000)
-            self?.pendingFinds.removeValue(forKey: id)?.resume(throwing: CandyTransferFailure.network("DHT 查询超时"))
+            self?.pendingFinds.removeValue(forKey: id)?.resume(throwing: CandyTransferFailure.network(L10n.text("pz.err.dhtTimeout")))
         }
     }
 
@@ -870,8 +926,10 @@ final class CandyPlazaService: ObservableObject {
 
     private func rebuildListeners() {
         let now = Int64(Date().timeIntervalSince1970)
+        let blocked = Set(blockedPeers.map(\.id))
         listeners = entries.values.compactMap { entry -> CandyPlazaListening? in
             let body = entry.body
+            guard !blocked.contains(body.peerId), CandyModeration.isNameAllowed(body.name) else { return nil }
             // Prefer the song being listened to; web peers show their (first) uploaded file.
             let shared = body.files.first { $0.kind == "listening" } ?? body.files.first
             // Online users always show (e.g. a web page that shares nothing yet); offline ones only
@@ -879,7 +937,7 @@ final class CandyPlazaService: ObservableObject {
             guard body.listening != nil || shared != nil || !entry.offline else { return nil }
             let file = shared.map { CandyPlazaFile(id: $0.cid, name: $0.name, size: $0.size, ownerId: body.peerId,
                 ownerName: body.name, sha256: $0.sha256) }
-            let title = body.listening?.title ?? shared.map { "分享：\($0.name)" } ?? "在线"
+            let title = body.listening?.title ?? shared.map { L10n.format("pz.sharedFile", $0.name) } ?? L10n.text("pz.online")
             var offlineAt: Int64?
             if entry.offline {
                 offlineAt = offlineSince[body.peerId] ?? now
@@ -965,7 +1023,11 @@ final class CandyPlazaService: ObservableObject {
     func updateProfile(name: String, image: UIImage?, removeAvatar: Bool) -> Bool {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, trimmed.count <= 40 else {
-            errorMessage = "昵称需为 1 至 40 个字符。"
+            errorMessage = L10n.text("pz.err.nicknameLength")
+            return false
+        }
+        guard CandyModeration.isNameAllowed(trimmed) else {
+            errorMessage = L10n.text("pz.err.nameBlocked")
             return false
         }
         if let image {
@@ -974,7 +1036,7 @@ final class CandyPlazaService: ObservableObject {
             let renderer = UIGraphicsImageRenderer(size: CGSize(width: 96, height: 96), format: format)
             let thumbnail = renderer.image { _ in image.draw(in: CGRect(x: 0, y: 0, width: 96, height: 96)) }
             guard let data = thumbnail.jpegData(compressionQuality: 0.65), data.count <= 32768 else {
-                errorMessage = "头像无法压缩到支持的大小。"
+                errorMessage = L10n.text("pz.err.avatarSize")
                 return false
             }
             avatar = data.base64EncodedString()
@@ -1028,7 +1090,7 @@ final class CandyPlazaService: ObservableObject {
             } catch {
                 guard let self, self.shareGeneration == generation else { return }
                 self.manifestTask = nil
-                self.errorMessage = "当前歌曲无法自动分享：\(error.localizedDescription)"
+                self.errorMessage = L10n.format("pz.err.autoShare", error.localizedDescription)
             }
         }
     }
@@ -1061,7 +1123,7 @@ final class CandyPlazaService: ObservableObject {
             send(CandyGatewayMessage(type: "announce", id: "announce-\(lastSeq)", envelope: envelope))
             announcedPresence = visible
         } catch {
-            errorMessage = "无法签名广场信息：\(error.localizedDescription)"
+            errorMessage = L10n.format("pz.err.sign", error.localizedDescription)
         }
     }
 
@@ -1069,7 +1131,7 @@ final class CandyPlazaService: ObservableObject {
 
     func download(_ file: CandyPlazaFile) {
         guard connectionState == .connected else {
-            errorMessage = "广场连接断开，请连接后重试。"
+            errorMessage = L10n.text("pz.err.offlineRetry")
             return
         }
         unavailableFiles.removeValue(forKey: file.id)
@@ -1083,7 +1145,7 @@ final class CandyPlazaService: ObservableObject {
             return
         }
         guard connectionState == .connected else {
-            errorMessage = "广场连接断开，请连接后重试。"
+            errorMessage = L10n.text("pz.err.offlineRetry")
             return
         }
         unavailableFiles.removeValue(forKey: file.id)

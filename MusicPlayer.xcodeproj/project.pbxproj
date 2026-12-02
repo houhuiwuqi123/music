@@ -31,6 +31,10 @@
 		A10000000000000000000018 /* CandyGlobeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000020 /* CandyGlobeView.swift */; };
 		A10000000000000000000019 /* CandyPreviewPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000021 /* CandyPreviewPlayer.swift */; };
 		A1000000000000000000001A /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000022 /* LibraryView.swift */; };
+		A1000000000000000000001B /* Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000023 /* Localization.swift */; };
+		A1000000000000000000001C /* CandyModeration.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000024 /* CandyModeration.swift */; };
+		A1000000000000000000001D /* CandyModerationViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000025 /* CandyModerationViews.swift */; };
+		A1000000000000000000001E /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = G10000000000000000000001 /* InfoPlist.strings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -60,6 +64,12 @@
 		B10000000000000000000020 /* CandyGlobeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CandyGlobeView.swift; sourceTree = "<group>"; };
 		B10000000000000000000021 /* CandyPreviewPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CandyPreviewPlayer.swift; sourceTree = "<group>"; };
 		B10000000000000000000022 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
+		B10000000000000000000023 /* Localization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Localization.swift; sourceTree = "<group>"; };
+		B10000000000000000000024 /* CandyModeration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CandyModeration.swift; sourceTree = "<group>"; };
+		B10000000000000000000025 /* CandyModerationViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CandyModerationViews.swift; sourceTree = "<group>"; };
+		B10000000000000000000026 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		B10000000000000000000027 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		B10000000000000000000028 /* ar */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ar; path = ar.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -92,6 +102,7 @@
 				D10000000000000000000006 /* Views */,
 				B10000000000000000000013 /* Assets.xcassets */,
 				B1000000000000000000000A /* Info.plist */,
+				G10000000000000000000001 /* InfoPlist.strings */,
 				B10000000000000000000015 /* AURU MUSIC.entitlements */,
 			);
 			path = "AURU MUSIC";
@@ -115,6 +126,8 @@
 				B10000000000000000000016 /* CandyPlazaService.swift */,
 				B10000000000000000000021 /* CandyPreviewPlayer.swift */,
 				B10000000000000000000018 /* CandyReliableTransfer.swift */,
+				B10000000000000000000023 /* Localization.swift */,
+				B10000000000000000000024 /* CandyModeration.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -142,6 +155,7 @@
 				B10000000000000000000019 /* CandyEarthLand.swift */,
 				B10000000000000000000020 /* CandyGlobeView.swift */,
 				B10000000000000000000017 /* CandyPlazaView.swift */,
+				B10000000000000000000025 /* CandyModerationViews.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -155,6 +169,19 @@
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
+
+/* Begin PBXVariantGroup section */
+		G10000000000000000000001 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				B10000000000000000000026 /* en */,
+				B10000000000000000000027 /* zh-Hans */,
+				B10000000000000000000028 /* ar */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
 
 /* Begin PBXNativeTarget section */
 		E10000000000000000000001 /* AURU MUSIC */ = {
@@ -199,6 +226,8 @@
 			knownRegions = (
 				en,
 				Base,
+				"zh-Hans",
+				ar,
 			);
 			mainGroup = D10000000000000000000001;
 			productRefGroup = D10000000000000000000007 /* Products */;
@@ -219,6 +248,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10000000000000000000011 /* Assets.xcassets in Resources */,
+				A1000000000000000000001E /* InfoPlist.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -251,6 +281,9 @@
 				A1000000000000000000001A /* LibraryView.swift in Sources */,
 				A10000000000000000000018 /* CandyGlobeView.swift in Sources */,
 				A10000000000000000000017 /* CandyEarthLand.swift in Sources */,
+				A1000000000000000000001B /* Localization.swift in Sources */,
+				A1000000000000000000001C /* CandyModeration.swift in Sources */,
+				A1000000000000000000001D /* CandyModerationViews.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
