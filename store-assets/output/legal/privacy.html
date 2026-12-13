@@ -56,10 +56,10 @@
     <h2>1. 本地媒体与资料库</h2>
     <p>你导入的歌曲、视频、歌词、封面，以及歌单、播放次数、最近播放和设置，都只保存在你的设备上，不会上传到开发者或任何第三方服务器。</p>
     <h2>2. Candy 广场（可选）</h2>
-    <p>只有在你同意社区规则并打开“公开正在听并分享歌曲”后，本应用才会向广场发布以下信息：你的昵称、头像（如已设置）、正在播放的歌名、艺人和播放状态、城市级大致位置，以及当前歌曲文件的名称、大小和校验值。广场使用设备上随机生成的匿名身份（加密公钥），不与你的姓名、手机号或 Apple ID 关联。</p>
+    <p>只有在你同意社区规则并打开“公开正在听”后，本应用才会向广场发布以下信息：你的昵称、头像（如已设置）、正在播放的歌名、艺人和播放状态、城市级大致位置。广场使用设备上随机生成的匿名身份（加密公钥），不与你的姓名、手机号或 Apple ID 关联。</p>
     <ul>
     <li>这些信息由开发者运营的节点服务器转发给其他在线用户。节点只在内存中保存在线状态，你离线后几分钟内删除，不保存歌曲文件。</li>
-    <li>其他用户下载你正在听的歌曲时，文件在双方设备之间点对点传输；建立连接时双方及中继服务器（STUN/TURN）可以看到对方的 IP 地址。</li>
+    <li>iOS 广场不发送或接收歌曲文件。</li>
     <li>关闭开关后，本应用立即停止公开和分享，并通知节点将你移出广场。</li>
     </ul>
     <h2>3. 位置</h2>
@@ -67,11 +67,11 @@
     <h2>4. 举报与拉黑</h2>
     <p>你拉黑的用户列表只保存在本机。举报某位用户时，本应用会把你的广场匿名身份、被举报者的身份、举报原因、对方的昵称和当前歌名发送到节点服务器，用于审核处理，最长保存 12 个月。</p>
     <h2>5. 听歌识曲</h2>
-    <p>只有在你点“开始识别”后才使用麦克风。本应用在设备上把声音转换为声纹特征，发送给 Apple 的 ShazamKit 服务进行比对；如果 Apple 未能识别，会把约 12 秒的录音发送给 ACRCloud 再次识别。识别结束后录音立即删除，本应用不会保存或上传其他音频。</p>
+    <p>点击开始识别后，应用使用麦克风生成声音特征并交给 Apple ShazamKit 识别歌曲，不保存录音。</p>
     <h2>6. 通知</h2>
     <p>通知为可选项，只用于本机提示导入完成，不使用推送服务器。</p>
     <h2>7. 第三方服务</h2>
-    <p>Apple ShazamKit（听歌识曲）、ACRCloud（听歌识曲备用）、公共 STUN 服务器（Google、Cloudflare，用于建立点对点连接）。这些服务按各自的隐私政策处理收到的数据。</p>
+    <p>Apple ShazamKit 提供听歌识曲服务，按 Apple 的隐私政策处理声音特征。</p>
     <h2>8. 儿童</h2>
     <p>本应用不面向 13 岁以下儿童，也不会有意收集儿童的个人信息。</p>
     <h2>9. 你的选择</h2>
@@ -96,10 +96,10 @@
     <h2>1. Local Media and Library</h2>
     <p>The songs, videos, lyrics and artwork you import, and your playlists, play counts, recently played list and settings, stay on your device. They are not uploaded to the developer or any third party.</p>
     <h2>2. Candy Plaza (optional)</h2>
-    <p>Only after you agree to the community rules and turn on “Show and share what I’m playing” does the app publish to the Plaza: your nickname, your avatar (if set), the title, artist and playback state of the song you’re playing, your approximate city, and the name, size and checksum of that song’s file. The Plaza uses a random anonymous identity created on your device (a cryptographic public key); it is not linked to your name, phone number or Apple ID.</p>
+    <p>Only after you agree to the community rules and turn on “Show what I’m playing” does the app publish to the Plaza: your nickname, your avatar (if set), the title, artist and playback state of the song you’re playing and your approximate city. The Plaza uses a random anonymous identity created on your device (a cryptographic public key); it is not linked to your name, phone number or Apple ID.</p>
     <ul>
     <li>The developer’s node servers relay this information to other people online. Nodes keep online status in memory only, delete it a few minutes after you go offline, and never store song files.</li>
-    <li>When someone downloads the song you’re playing, the file goes directly between the two devices. To connect, both devices and the relay servers (STUN/TURN) can see each other’s IP address.</li>
+    <li>The iOS Plaza does not send or receive song files.</li>
     <li>Turning the switch off stops publishing and sharing immediately and tells the nodes to remove you from the Plaza.</li>
     </ul>
     <h2>3. Location</h2>
@@ -107,11 +107,11 @@
     <h2>4. Reporting and Blocking</h2>
     <p>Your block list stays on your device. When you report someone, the app sends your anonymous Plaza identity, theirs, the reason, and their nickname and current song to the node servers for review. Reports are kept for up to 12 months.</p>
     <h2>5. Music Recognition</h2>
-    <p>The microphone is used only after you tap Start Listening. The app turns the sound into an audio signature on your device and sends it to Apple’s ShazamKit service to find a match. If Apple finds none, about 12 seconds of the recording are sent to ACRCloud for a second try. The recording is deleted as soon as recognition ends; no other audio is stored or uploaded.</p>
+    <p>When you start recognition, the app uses your microphone to create an audio signature for Apple ShazamKit to identify the song. The app does not save recordings.</p>
     <h2>6. Notifications</h2>
     <p>Notifications are optional and only announce finished imports on your device. No push server is used.</p>
     <h2>7. Third-Party Services</h2>
-    <p>Apple ShazamKit (music recognition), ACRCloud (backup music recognition), and public STUN servers from Google and Cloudflare (to set up peer-to-peer connections). These services handle the data they receive under their own privacy policies.</p>
+    <p>Apple ShazamKit processes audio signatures under Apple’s privacy policy.</p>
     <h2>8. Children</h2>
     <p>The app is not directed at children under 13 and does not knowingly collect their personal information.</p>
     <h2>9. Your Choices</h2>
@@ -136,10 +136,10 @@
     <h2>1. الوسائط المحلية والمكتبة</h2>
     <p>تبقى الأغاني والفيديوهات والكلمات والأغلفة التي تستوردها، وكذلك قوائم التشغيل وعدد مرات التشغيل وقائمة المُشغَّلة مؤخرًا والإعدادات، على جهازك فقط، ولا تُرفع إلى المطوّر أو أي جهة خارجية.</p>
     <h2>2. ساحة Candy (اختيارية)</h2>
-    <p>لا ينشر التطبيق في الساحة إلا بعد موافقتك على قواعد المجتمع وتفعيل «إظهار ما أستمع إليه ومشاركته»، وينشر حينها: اسمك المستعار، وصورتك الرمزية (إن وُجدت)، وعنوان الأغنية التي تستمع إليها وفنانها وحالة التشغيل، ومدينتك التقريبية، واسم ملف الأغنية وحجمه ومجموع التحقق الخاص به. تستخدم الساحة هوية مجهولة عشوائية تُنشأ على جهازك (مفتاح تشفير عام) ولا ترتبط باسمك أو رقم هاتفك أو Apple ID.</p>
+    <p>لا ينشر التطبيق في الساحة إلا بعد موافقتك على قواعد المجتمع وتفعيل «إظهار ما أستمع إليه»، وينشر حينها: اسمك المستعار، وصورتك الرمزية (إن وُجدت)، وعنوان الأغنية التي تستمع إليها وفنانها وحالة التشغيل، ومدينتك التقريبية. تستخدم الساحة هوية مجهولة عشوائية تُنشأ على جهازك (مفتاح تشفير عام) ولا ترتبط باسمك أو رقم هاتفك أو Apple ID.</p>
     <ul>
     <li>تنقل خوادم المطوّر هذه المعلومات إلى المتصلين الآخرين. تحتفظ الخوادم بحالة الاتصال في الذاكرة فقط وتحذفها بعد دقائق من انقطاعك، ولا تخزّن ملفات الأغاني.</li>
-    <li>عندما ينزّل أحدهم الأغنية التي تستمع إليها، ينتقل الملف مباشرة بين الجهازين. ولإنشاء الاتصال، يرى الجهازان وخوادم الترحيل (STUN/TURN) عنوان IP لكل منهما.</li>
+    <li>لا ترسل الساحة في تطبيق iOS ملفات الأغاني ولا تستقبلها.</li>
     <li>إيقاف المفتاح يوقف النشر والمشاركة فورًا ويطلب من الخوادم إزالتك من الساحة.</li>
     </ul>
     <h2>3. الموقع</h2>
@@ -147,11 +147,11 @@
     <h2>4. الإبلاغ والحظر</h2>
     <p>تبقى قائمة المحظورين على جهازك. عند الإبلاغ عن شخص، يرسل التطبيق هويتك المجهولة في الساحة وهويته وسبب البلاغ واسمه المستعار وأغنيته الحالية إلى الخوادم للمراجعة. تُحفظ البلاغات لمدة أقصاها 12 شهرًا.</p>
     <h2>5. التعرّف على الموسيقى</h2>
-    <p>لا يُستخدم الميكروفون إلا بعد الضغط على «ابدأ الاستماع». يحوّل التطبيق الصوت إلى بصمة صوتية على جهازك ويرسلها إلى خدمة ShazamKit من Apple للمطابقة. إذا لم تجد Apple نتيجة، تُرسل نحو 12 ثانية من التسجيل إلى ACRCloud لمحاولة ثانية. يُحذف التسجيل فور انتهاء التعرّف، ولا يُخزَّن أو يُرفع أي صوت آخر.</p>
+    <p>عند بدء التعرّف، يستخدم التطبيق الميكروفون لإنشاء بصمة صوتية لتحديد الأغنية عبر Apple ShazamKit. لا يحفظ التطبيق التسجيلات.</p>
     <h2>6. الإشعارات</h2>
     <p>الإشعارات اختيارية وتُعلمك على جهازك باكتمال الاستيراد فقط، دون أي خادم إشعارات.</p>
     <h2>7. خدمات الجهات الخارجية</h2>
-    <p>Apple ShazamKit (التعرّف على الموسيقى)، وACRCloud (تعرّف احتياطي)، وخوادم STUN العامة من Google وCloudflare (لإنشاء الاتصال المباشر). تعالج هذه الخدمات البيانات التي تتلقاها وفق سياسات الخصوصية الخاصة بها.</p>
+    <p>تعالج خدمة Apple ShazamKit البصمات الصوتية وفقًا لسياسة خصوصية Apple.</p>
     <h2>8. الأطفال</h2>
     <p>التطبيق غير موجّه للأطفال دون 13 عامًا، ولا يجمع معلوماتهم الشخصية عن قصد.</p>
     <h2>9. خياراتك</h2>

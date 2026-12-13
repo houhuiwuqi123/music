@@ -7,30 +7,7 @@ import Security
 import UIKit
 
 // Candy广场 on the AURU DHT network.
-// The iOS app has no libp2p stack, so it joins through a lightweight node's
-// gateway WebSocket: the node runs Kademlia PROVIDE / GET_PROVIDERS and GossipSub
-// on the app's behalf, while the app keeps its own Ed25519 libp2p identity, signs
-// its own plaza announcements and moves files peer-to-peer over WebRTC.
-
-struct CandyPlazaFile: Codable, Identifiable, Hashable, Sendable {
-    var id: String // content CID (CIDv1 raw sha2-256)
-    var name: String
-    var size: Int64
-    var ownerId: String? = nil // peer ID of the announcer
-    var ownerName: String
-    var sha256: String? = nil
-}
-
-struct CandyPlazaHistory: Codable, Identifiable, Sendable {
-    var id = UUID()
-    var name: String
-    var size: Int64
-    var time: Date
-    var fromName: String? = nil
-    var fileID: String? = nil
-    var localURL: URL? = nil
-}
-
+// Only signed listening metadata is published. Keep files empty for gateway compatibility.
 struct CandyPlazaListening: Codable, Identifiable, Equatable, Sendable {
     var clientId: String
     var ownerName: String
@@ -41,25 +18,10 @@ struct CandyPlazaListening: Codable, Identifiable, Equatable, Sendable {
     /// Coarse [latitude, longitude] from the announcing node's GeoIP (0.1°).
     var latitude: Double? = nil
     var longitude: Double? = nil
-    var file: CandyPlazaFile? = nil
     var avatar: String? = nil
     var offlineAt: Int64? = nil
     var isOffline: Bool { offlineAt != nil }
     var id: String { clientId }
-}
-
-struct CandyPlazaDownload: Identifiable {
-    enum State {
-        case downloading
-        case complete
-        case failed(String)
-    }
-    var id: String { file.id }
-    var file: CandyPlazaFile
-    var progress: Double
-    var state: State
-    var localURL: URL?
-    var status = L10n.text("pz.findProvider")
 }
 
 // MARK: - Wire types (see backend/README.md)
@@ -145,11 +107,8 @@ private struct CandyGatewayMessage: Codable {
     var peerId: String? = nil
     var region: String? = nil
     var node: CandyNodeInfo? = nil
-    var iceServers: [CandyICEServer]? = nil
     var envelope: CandyEnvelope? = nil
     var cid: String? = nil
-    var providers: [CandyCandidate]? = nil
-    var signal: CandySignal? = nil
 }
 
 private struct CandyGatewayEvent: Decodable {
@@ -161,9 +120,6 @@ private struct CandyGatewayEvent: Decodable {
     var region: String?
     var geo: [Double]?
     var node: CandyNodeInfo?
-    var iceServers: [CandyICEServer]?
-    var providers: [CandyCandidate]?
-    var signal: CandySignal?
     var entries: [CandyPlazaEntry]?
     var entry: CandyPlazaEntry?
 }
@@ -381,26 +337,19 @@ final class CandyPlazaService: ObservableObject {
     @Published private(set) var connectionState: ConnectionState = .disconnected
     @Published private(set) var listeners: [CandyPlazaListening] = []
     @Published private(set) var sharesListening: Bool
-    @Published private(set) var downloads: [String: CandyPlazaDownload] = [:]
-    @Published private(set) var receiveHistory: [CandyPlazaHistory]
     @Published private(set) var errorMessage: String?
     @Published private(set) var nickname: String
     @Published private(set) var avatar: String?
     @Published private(set) var peerID = ""
-    /// Files 听听看 found nobody able to send (file ID → when it gave up); cleared after a minute.
-    @Published private(set) var unavailableFiles: [String: Date] = [:]
     /// People this user blocked; they and their songs never show.
     @Published private(set) var blockedPeers: [CandyBlockedPeer] = CandyModeration.loadBlocked()
     /// The Plaza connects (and publishes anything) only after the community rules were accepted.
     @Published private(set) var rulesAccepted = UserDefaults.standard.bool(forKey: CandyModeration.rulesKey)
-    /// Listen-while-downloading player for plaza songs.
-    let preview = CandyPreviewPlayer()
 
     private let userDefaults = UserDefaults.standard
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
     private let session = URLSession(configuration: .default)
-    private let downloadFolder: URL
     private var identity: Curve25519.Signing.PrivateKey?
     private var hasStarted = false
 
@@ -411,14 +360,12 @@ final class CandyPlazaService: ObservableObject {
     private var geo: [Double]?
     /// The phone's own city (Core Location); preferred over the node's IP lookup when allowed.
     private let cityLocator = CandyCityLocator()
-    private var iceServers: [CandyICEServer] = [CandyICEServer(urls: ["stun:stun.l.google.com:19302"])]
     private var bootstrapNodes: [CandyNodeInfo] = []
     private var nodeIndex = 0
     private var failures = 0
     private var reconnectTask: Task<Void, Never>?
     private var handshakeTimeout: Task<Void, Never>?
     private var timers: [Task<Void, Never>] = []
-    private var pendingFinds: [String: CheckedContinuation<[CandyCandidate], Error>] = [:]
     private let pathMonitor = NWPathMonitor()
     private var pathSignature = ""
     private var pathSatisfied = true
@@ -436,94 +383,17 @@ final class CandyPlazaService: ObservableObject {
     private let regionGeocoder = CLGeocoder()
     private var listeningTrack: Track?
     private var listeningIsPlaying = false
-    private var share: (trackID: UUID, file: CandyPlazaFile)?
-    private var manifestTask: Task<Void, Never>?
-    private var shareGeneration = 0
     private var lastSeq: Int64 = 0
     /// Server time minus device time (ms), from the bootstrap response's Date header. Nodes reject
     /// announcements more than 1 min ahead / 5 min behind their clock, so a skewed phone would vanish.
     private var clockOffsetMs: Int64 = 0
     private var didRefreshBootstrap = false
     private var announcedPresence = false
-    private var previewFileObserver: AnyCancellable?
-
-    private lazy var transfers: CandyReliableTransfer = {
-        let engine = CandyReliableTransfer(folder: downloadFolder)
-        engine.findProviders = { [weak self] cid in
-            guard let self else { return [] }
-            return try await self.findProviders(cid)
-        }
-        engine.sendSignal = { [weak self] signal in self?.send(CandyGatewayMessage(type: "signal", signal: signal)) }
-        engine.iceServers = { [weak self] in self?.iceServers ?? [] }
-        engine.isOnline = { [weak self] in self?.connectionState == .connected }
-        engine.changed = { [weak self] file, progress, status in
-            guard let self else { return }
-            var download = self.downloads[file.id] ?? CandyPlazaDownload(file: file, progress: 0, state: .downloading)
-            download.progress = progress
-            download.status = status
-            download.state = .downloading
-            self.downloads[file.id] = download
-            self.preview.downloadStatus(file.id, status)
-        }
-        engine.verified = { [weak self] file, bytes in
-            self?.preview.update(file.id, available: bytes)
-        }
-        engine.completed = { [weak self] file, url in
-            guard let self else { return }
-            self.downloads[file.id] = CandyPlazaDownload(file: file, progress: 1, state: .complete, localURL: url, status: L10n.text("pz.completed"))
-            self.preview.completed(file.id, url: url)
-            guard !self.receiveHistory.contains(where: { $0.localURL == url }) else { return }
-            self.receiveHistory.insert(CandyPlazaHistory(name: url.lastPathComponent, size: file.size, time: Date(),
-                fromName: file.ownerName, fileID: file.id, localURL: url), at: 0)
-            self.receiveHistory = Array(self.receiveHistory.prefix(100))
-            do { self.userDefaults.set(try self.encoder.encode(self.receiveHistory), forKey: "candy_receive_log") }
-            catch { self.errorMessage = L10n.format("pz.err.historySave", error.localizedDescription) }
-        }
-        engine.failed = { [weak self] file, message in
-            guard let self else { return }
-            if let file {
-                var download = self.downloads[file.id] ?? CandyPlazaDownload(file: file, progress: 0, state: .failed(message))
-                download.state = .failed(message)
-                download.status = message
-                self.downloads[file.id] = download
-                self.preview.downloadStatus(file.id, message)
-            } else {
-                self.errorMessage = message
-            }
-        }
-        engine.unavailable = { [weak self] file in
-            guard let self else { return }
-            // No error panel or alert: the transfer task disappears and the button shows 不可传输.
-            self.downloads.removeValue(forKey: file.id)
-            if self.preview.file?.id == file.id { self.preview.stop() }
-            let at = Date()
-            self.unavailableFiles[file.id] = at
-            Task { @MainActor [weak self] in
-                try? await Task.sleep(nanoseconds: 60_000_000_000)
-                if self?.unavailableFiles[file.id] == at { self?.unavailableFiles.removeValue(forKey: file.id) }
-            }
-        }
-        engine.publicationUnavailable = { [weak self] cid in
-            guard let self, self.share?.file.id == cid else { return }
-            self.share = nil
-            self.announce()
-        }
-        return engine
-    }()
-
     init() {
         let defaults = UserDefaults.standard
         let initialNickname = defaults.string(forKey: "candy_nickname") ?? "\(L10n.text("pz.guest"))\(Int.random(in: 1000...9999))"
         let initialAvatar = defaults.string(forKey: "candy_avatar")
         let initialSharesListening = defaults.object(forKey: "candy_shares_listening") as? Bool ?? false
-        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
-        let initialDownloadFolder = documents.appendingPathComponent("Candy Downloads", isDirectory: true)
-        var initialHistory: [CandyPlazaHistory] = []
-        var initialErrorMessage: String?
-        if let data = defaults.data(forKey: "candy_receive_log") {
-            do { initialHistory = Array(try JSONDecoder().decode([CandyPlazaHistory].self, from: data).prefix(100)) }
-            catch { initialErrorMessage = L10n.format("pz.err.historyRead", error.localizedDescription) }
-        }
         var cachedNodes: [CandyNodeInfo] = []
         if let data = defaults.data(forKey: "candy_bootstrap_nodes"),
            let decoded = try? JSONDecoder().decode([CandyNodeInfo].self, from: data) {
@@ -532,14 +402,8 @@ final class CandyPlazaService: ObservableObject {
         nickname = initialNickname
         avatar = initialAvatar
         sharesListening = initialSharesListening
-        downloadFolder = initialDownloadFolder
-        receiveHistory = initialHistory
-        errorMessage = initialErrorMessage
         bootstrapNodes = cachedNodes
         defaults.set(initialNickname, forKey: "candy_nickname")
-        // Rows show which song is being previewed; forward only that (not the playback clock).
-        previewFileObserver = preview.$file.map { $0?.id }.removeDuplicates().dropFirst()
-            .sink { [weak self] _ in self?.objectWillChange.send() }
         cityLocator.onUpdate = { [weak self] _ in self?.announce() }
     }
 
@@ -601,7 +465,7 @@ final class CandyPlazaService: ObservableObject {
             userDefaults.set(share, forKey: "candy_shares_listening")
         }
         start()
-        synchronizeShare()
+        announce()
     }
 
     func isBlocked(_ peerID: String) -> Bool { blockedPeers.contains { $0.id == peerID } }
@@ -610,7 +474,6 @@ final class CandyPlazaService: ObservableObject {
         guard !isBlocked(peerID) else { return }
         blockedPeers.insert(CandyBlockedPeer(id: peerID, name: name, date: Date()), at: 0)
         CandyModeration.saveBlocked(blockedPeers)
-        if let file = preview.file, file.ownerId == peerID { preview.stop() }
         rebuildListeners()
     }
 
@@ -672,7 +535,6 @@ final class CandyPlazaService: ObservableObject {
         pathSatisfied = satisfied
         guard hasStarted, !previous.isEmpty, previous != signature else { return }
         // The old TCP/ICE paths are bound to the previous interface: drop them right away.
-        transfers.networkChanged()
         if satisfied {
             reconnectNow()
         } else {
@@ -785,14 +647,12 @@ final class CandyPlazaService: ObservableObject {
             node = event.node
             region = event.region
             geo = event.geo.flatMap { $0.count == 2 ? $0 : nil }
-            if let servers = event.iceServers, !servers.isEmpty { iceServers = servers }
             if event.peerId != peerID { errorMessage = L10n.text("pz.err.identityMismatch") }
             connectionState = .connected
             failures = 0
             replaceEntries(event.entries ?? [])
             announcedPresence = false
             announce()
-            transfers.wake()
         case "plaza": replaceEntries(event.entries ?? [])
         case "plaza-update":
             if let entry = event.entry { upsert(entry) }
@@ -802,19 +662,6 @@ final class CandyPlazaService: ObservableObject {
                 offlineSince.removeValue(forKey: id)
                 rebuildListeners()
             }
-        case "providers":
-            guard let id = event.id, let continuation = pendingFinds.removeValue(forKey: id) else { return }
-            if let error = event.error, (event.providers ?? []).isEmpty {
-                continuation.resume(throwing: CandyTransferFailure.network(error))
-            } else {
-                continuation.resume(returning: event.providers ?? [])
-            }
-        case "signal":
-            if let signal = event.signal { transfers.handle(signal) }
-        case "signal-error":
-            if let session = event.signal?.session { transfers.signalFailed(session: session, error: event.error ?? "unknown") }
-        case "ice":
-            if let servers = event.iceServers, !servers.isEmpty { iceServers = servers }
         case "error":
             if event.id?.hasPrefix("announce") == true, let error = event.error, !error.contains("stale") {
                 if error.contains("clock") {
@@ -855,9 +702,6 @@ final class CandyPlazaService: ObservableObject {
         socket?.cancel(with: .goingAway, reason: nil)
         socket = nil
         node = nil
-        let finds = pendingFinds
-        pendingFinds.removeAll()
-        finds.values.forEach { $0.resume(throwing: CandyTransferFailure.network(L10n.text("pz.err.disconnected"))) }
     }
 
     private func scheduleReconnect() {
@@ -879,31 +723,6 @@ final class CandyPlazaService: ObservableObject {
                 guard service.socket === socket else { return }
                 service.connectionLost(L10n.text("pz.err.sendFailed"))
             }
-        }
-    }
-
-    // MARK: DHT lookups
-
-    /// GET_PROVIDERS for a CID, executed by the node (which expands delegate providers).
-    private func findProviders(_ cid: String) async throws -> [CandyCandidate] {
-        guard connectionState == .connected else { throw CandyTransferFailure.network(L10n.text("pz.err.disconnected")) }
-        let id = UUID().uuidString.lowercased()
-        // The continuation body is not main-actor isolated: register through a main-actor hop.
-        return try await withCheckedThrowingContinuation { continuation in
-            Task { @MainActor in self.registerFind(id, cid: cid, continuation) }
-        }
-    }
-
-    private func registerFind(_ id: String, cid: String, _ continuation: CheckedContinuation<[CandyCandidate], Error>) {
-        guard connectionState == .connected, socket != nil else {
-            continuation.resume(throwing: CandyTransferFailure.network(L10n.text("pz.err.disconnected")))
-            return
-        }
-        pendingFinds[id] = continuation
-        send(CandyGatewayMessage(type: "find", id: id, cid: cid))
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: 30_000_000_000)
-            self?.pendingFinds.removeValue(forKey: id)?.resume(throwing: CandyTransferFailure.network(L10n.text("pz.err.dhtTimeout")))
         }
     }
 
@@ -931,13 +750,8 @@ final class CandyPlazaService: ObservableObject {
             let body = entry.body
             guard !blocked.contains(body.peerId), CandyModeration.isNameAllowed(body.name) else { return nil }
             // Prefer the song being listened to; web peers show their (first) uploaded file.
-            let shared = body.files.first { $0.kind == "listening" } ?? body.files.first
-            // Online users always show (e.g. a web page that shares nothing yet); offline ones only
-            // while they still have something to offer.
-            guard body.listening != nil || shared != nil || !entry.offline else { return nil }
-            let file = shared.map { CandyPlazaFile(id: $0.cid, name: $0.name, size: $0.size, ownerId: body.peerId,
-                ownerName: body.name, sha256: $0.sha256) }
-            let title = body.listening?.title ?? shared.map { L10n.format("pz.sharedFile", $0.name) } ?? L10n.text("pz.online")
+            guard body.listening != nil || !entry.offline else { return nil }
+            let title = body.listening?.title ?? L10n.text("pz.online")
             var offlineAt: Int64?
             if entry.offline {
                 offlineAt = offlineSince[body.peerId] ?? now
@@ -947,8 +761,8 @@ final class CandyPlazaService: ObservableObject {
                 ?? body.region.flatMap { regionGeo($0) }
             return CandyPlazaListening(clientId: body.peerId, ownerName: body.name, title: title,
                 artist: body.listening?.artist ?? "",
-                isPlaying: body.listening?.isPlaying ?? (shared != nil), region: body.region,
-                latitude: geo?[0], longitude: geo?[1], file: file, avatar: body.avatar,
+                isPlaying: body.listening?.isPlaying ?? false, region: body.region,
+                latitude: geo?[0], longitude: geo?[1], avatar: body.avatar,
                 offlineAt: offlineAt)
         }.sorted { $0.clientId < $1.clientId }
     }
@@ -1017,7 +831,7 @@ final class CandyPlazaService: ObservableObject {
         sharesListening = enabled
         userDefaults.set(enabled, forKey: "candy_shares_listening")
         if enabled { cityLocator.request() }
-        synchronizeShare()
+        announce()
     }
 
     func updateProfile(name: String, image: UIImage?, removeAvatar: Bool) -> Bool {
@@ -1044,55 +858,14 @@ final class CandyPlazaService: ObservableObject {
         nickname = trimmed
         userDefaults.set(nickname, forKey: "candy_nickname")
         userDefaults.set(avatar, forKey: "candy_avatar")
-        if let current = share { share = (current.trackID, CandyPlazaFile(id: current.file.id, name: current.file.name,
-            size: current.file.size, ownerId: peerID, ownerName: nickname, sha256: current.file.sha256)) }
         announce()
         return true
     }
 
     func updateListening(track: Track?, isPlaying: Bool) {
-        let changed = track?.id != listeningTrack?.id || track?.fileURL != listeningTrack?.fileURL
         listeningTrack = track
         listeningIsPlaying = isPlaying
-        if changed { synchronizeShare() } else { announce() }
-    }
-
-    /// Playing a song publishes it: hash → CID → delegated PROVIDE + plaza announcement.
-    private func synchronizeShare() {
-        guard sharesListening, let track = listeningTrack else {
-            manifestTask?.cancel()
-            shareGeneration += 1
-            share = nil
-            transfers.withdraw()
-            announce()
-            return
-        }
-        guard share?.trackID != track.id else { announce(); return }
-        manifestTask?.cancel()
-        shareGeneration += 1
-        let generation = shareGeneration
-        share = nil
-        announce() // listening metadata goes out immediately; the file follows after hashing
-        manifestTask = Task { @MainActor [weak self] in
-            do {
-                let manifest = try await CandyTransferDisk.manifest(track.fileURL)
-                try Task.checkCancellation()
-                guard let self, self.shareGeneration == generation, self.sharesListening,
-                      let cid = CandyCodec.cid(sha256Hex: manifest.sha256) else { return }
-                let file = CandyPlazaFile(id: cid, name: track.fileURL.lastPathComponent, size: manifest.size,
-                    ownerId: self.peerID, ownerName: self.nickname, sha256: manifest.sha256)
-                self.transfers.publish(file, url: track.fileURL, manifest: manifest)
-                self.share = (track.id, file)
-                self.manifestTask = nil
-                self.announce()
-            } catch is CancellationError {
-                return
-            } catch {
-                guard let self, self.shareGeneration == generation else { return }
-                self.manifestTask = nil
-                self.errorMessage = L10n.format("pz.err.autoShare", error.localizedDescription)
-            }
-        }
+        announce()
     }
 
     /// Signs and sends the plaza announcement (heartbeat every 30 s). Opt-out sends a signed "bye".
@@ -1110,10 +883,6 @@ final class CandyPlazaService: ObservableObject {
         if visible, let track = listeningTrack {
             body.listening = CandyAnnouncedListening(title: String(track.title.prefix(300)),
                 artist: String(track.artist.prefix(300)), isPlaying: listeningIsPlaying)
-            if let file = share?.file, let sha = file.sha256 {
-                body.files = [CandyAnnouncedFile(cid: file.id, name: file.name, size: file.size, sha256: sha,
-                    kind: "listening", mime: nil)]
-            }
         } else {
             body.bye = true
             body.avatar = nil
@@ -1127,53 +896,5 @@ final class CandyPlazaService: ObservableObject {
         }
     }
 
-    // MARK: Downloads
-
-    func download(_ file: CandyPlazaFile) {
-        guard connectionState == .connected else {
-            errorMessage = L10n.text("pz.err.offlineRetry")
-            return
-        }
-        unavailableFiles.removeValue(forKey: file.id)
-        transfers.download(file)
-    }
-
-    /// "听听看": plays a plaza song while it downloads (or the local copy if it is already here).
-    func listen(_ file: CandyPlazaFile) {
-        if let url = localCopy(of: file) {
-            preview.playLocal(file, url: url)
-            return
-        }
-        guard connectionState == .connected else {
-            errorMessage = L10n.text("pz.err.offlineRetry")
-            return
-        }
-        unavailableFiles.removeValue(forKey: file.id)
-        preview.stream(file, partial: transfers.partialURL(for: file), available: transfers.verifiedBytes(file.id) ?? 0)
-        if !transfers.isDownloading(file.id) { transfers.download(file, quick: true) }
-    }
-
-    func localCopy(of file: CandyPlazaFile) -> URL? {
-        let candidates = [downloads[file.id]?.localURL] + receiveHistory.filter { $0.fileID == file.id }.map(\.localURL)
-        return candidates.compactMap { $0 }.first { FileManager.default.fileExists(atPath: $0.path) }
-    }
-
-    func cancelDownload(_ fileID: String) {
-        transfers.cancel(fileID)
-        if let current = preview.file, current.id == fileID, localCopy(of: current) == nil { preview.stop() }
-    }
-    func retryDownload(_ file: CandyPlazaFile) {
-        unavailableFiles.removeValue(forKey: file.id)
-        transfers.download(file)
-    }
-    func clearDownloadPartial(_ file: CandyPlazaFile) {
-        if preview.file?.id == file.id { preview.stop() }
-        transfers.clearPartial(file)
-        downloads.removeValue(forKey: file.id)
-    }
     func dismissError() { errorMessage = nil }
-    func clearReceiveHistory() {
-        receiveHistory = []
-        userDefaults.removeObject(forKey: "candy_receive_log")
-    }
 }

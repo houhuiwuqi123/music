@@ -40,7 +40,6 @@ enum L10n {
         .merging(library) { $1 }
         .merging(legal) { $1 }
         .merging(plaza) { $1 }
-        .merging(transfer) { $1 }
         .merging(moderation) { $1 }
         .merging(recognition) { $1 }
 
@@ -152,7 +151,7 @@ enum L10n {
     private static let recognition: [String: Entry] = [
         "recognizeMusic": ("听歌识曲", "Recognize Music", "التعرّف على الموسيقى"),
         "recognizing": ("正在聆听…", "Listening…", "جارٍ الاستماع…"),
-        "recognizeHint": ("靠近正在播放的音乐，点击开始识别", "Move closer to the music and tap to identify it", "اقترب من الموسيقى واضغط للتعرّف عليها"),
+        "recognizeHint": ("点击开始识别后，应用使用麦克风生成声音特征并交给 Apple ShazamKit 识别歌曲，不保存录音。", "When you start recognition, the app uses your microphone to create an audio signature for Apple ShazamKit to identify the song. The app does not save recordings.", "عند بدء التعرّف، يستخدم التطبيق الميكروفون لإنشاء بصمة صوتية لتحديد الأغنية عبر Apple ShazamKit. لا يحفظ التطبيق التسجيلات."),
         "startRecognizing": ("开始识别", "Start Listening", "ابدأ الاستماع"),
         "stopRecognizing": ("停止识别", "Stop Listening", "إيقاف الاستماع"),
         "noRecognition": ("暂未识别到歌曲，请重试", "No song identified yet. Try again.", "لم يتم التعرّف على أي أغنية بعد. حاول مرة أخرى."),
@@ -177,7 +176,7 @@ enum L10n {
         "pz.clearPlace": ("取消选择地点", "Clear place", "إلغاء تحديد المكان"),
         "pz.all": ("全部", "All", "الكل"),
         "pz.onlineUsers": ("在线用户", "Online", "المتصلون"),
-        "pz.noShares": ("还没有人在广场分享歌曲", "No one is sharing on the Plaza yet", "لا أحد يشارك في الساحة بعد"),
+        "pz.noShares": ("暂时没有人公开听歌状态", "No one is sharing on the Plaza yet", "لا أحد يشارك في الساحة بعد"),
         "pz.noMatch": ("没有匹配的用户", "No matching people", "لا يوجد أشخاص مطابقون"),
         "pz.shuffle": ("随机", "Shuffle", "عشوائي"),
         "pz.shuffleHint": ("随机显示另外 %d 位用户", "Show %d other people at random", "عرض %d أشخاص آخرين عشوائيًا"),
@@ -204,8 +203,8 @@ enum L10n {
         "pz.chooseAvatar": ("选择头像", "Choose Avatar", "اختيار صورة رمزية"),
         "pz.removeAvatar": ("移除头像", "Remove Avatar", "إزالة الصورة الرمزية"),
         "pz.avatarLoadFailed": ("无法加载头像：%@", "Couldn’t load the avatar: %@", "تعذّر تحميل الصورة الرمزية: %@"),
-        "pz.shareToggle": ("公开正在听并分享歌曲", "Show and share what I’m playing", "إظهار ما أستمع إليه ومشاركته"),
-        "pz.shareFooter": ("开启后，其他在线用户可以看到你的昵称、头像、所在城市和正在听的歌，并可下载这首歌；关闭后停止公开和分享。仅分享你有权分享的音乐。", "When on, people online can see your nickname, avatar, city and the song you’re playing, and can download that song. Turn it off to stop. Share only music you have the right to share.", "عند التفعيل، يرى المتصلون اسمك المستعار وصورتك الرمزية ومدينتك والأغنية التي تستمع إليها، ويمكنهم تنزيلها. أوقف التفعيل للتوقف. شارك فقط الموسيقى التي يحق لك مشاركتها."),
+        "pz.shareToggle": ("公开正在听", "Show what I’m playing", "إظهار ما أستمع إليه"),
+        "pz.shareFooter": ("开启后，其他用户可以看到你的昵称、头像、城市、歌名、艺人和播放状态。广场不会传输歌曲文件。", "Others can see your nickname, avatar, city, song title, artist and playback status when enabled. Plaza does not transfer song files.", "عند التفعيل يرى الآخرون اسمك المستعار وصورتك ومدينتك وعنوان الأغنية والفنان وحالة التشغيل. لا تُنقل ملفات الأغاني."),
         "pz.calloutGroup": ("%@ 等%d人", "%@ · %d people", "%@ · %d أشخاص"),
         "pz.sharedFile": ("分享：%@", "Shared: %@", "مشاركة: %@"),
         "pz.guest": ("游客", "Guest", "ضيف"),
@@ -230,76 +229,6 @@ enum L10n {
         "pz.err.autoShare": ("当前歌曲无法自动分享：%@", "The current song couldn’t be shared: %@", "تعذّرت مشاركة الأغنية الحالية: %@"),
         "pz.err.sign": ("无法签名广场信息：%@", "Couldn’t sign your Plaza update: %@", "تعذّر توقيع تحديثك في الساحة: %@"),
         "pz.err.offlineRetry": ("广场连接断开，请连接后重试。", "The Plaza is disconnected. Reconnect and try again.", "الساحة غير متصلة. أعد الاتصال وحاول مرة أخرى."),
-        "pv.noStreaming": ("该格式不支持边下边播，下载完成后可在接收记录中播放。", "This format can’t play while downloading. Play it from Received once it finishes.", "لا يمكن تشغيل هذا التنسيق أثناء التنزيل. شغّله من المستلمة بعد اكتماله."),
-        "pv.connecting": ("正在连接对方…", "Connecting…", "جارٍ الاتصال…"),
-        "pv.checksum": ("歌曲校验失败", "Song verification failed", "فشل التحقق من الأغنية"),
-        "pv.checksumStopped": ("歌曲校验失败，已停止试听。", "Song verification failed, so the preview stopped.", "فشل التحقق من الأغنية، فتوقفت المعاينة."),
-        "pv.cannotPlay": ("无法播放", "Can’t play", "تعذّر التشغيل"),
-        "pv.cannotPlayDetail": ("无法播放：%@", "Can’t play: %@", "تعذّر التشغيل: %@"),
-    ]
-
-    // MARK: Peer-to-peer transfer status
-
-    private static let transfer: [String: Entry] = [
-        "tr.sourceUnreadable": ("分享文件不可读取。", "The shared file can’t be read.", "تتعذّر قراءة الملف المشترك."),
-        "tr.sourceChanged": ("分享文件在读取过程中发生变化。", "The shared file changed while it was being read.", "تغيّر الملف المشترك أثناء قراءته."),
-        "tr.noChecksum": ("歌曲缺少有效的校验信息，或超出 2 GB 限制。", "The song has no valid checksum or is larger than 2 GB.", "لا تحتوي الأغنية على مجموع تحقق صالح أو يتجاوز حجمها 2 غيغابايت."),
-        "tr.partialMismatch": ("下载断点与当前歌曲不一致，请清除断点后重试。", "The partial download doesn’t match this song. Clear it and try again.", "الجزء المنزّل لا يطابق هذه الأغنية. امسحه وحاول مرة أخرى."),
-        "tr.badLocation": ("下载完成记录的保存位置无效。", "The saved location of the finished download is invalid.", "موقع حفظ التنزيل المكتمل غير صالح."),
-        "tr.downloadedChanged": ("已下载歌曲发生变化，请清除断点后重新下载。", "The downloaded song changed. Clear it and download again.", "تغيّرت الأغنية المنزّلة. امسحها ونزّلها مرة أخرى."),
-        "tr.partialCorrupt": ("下载断点校验失败，请清除断点后重试。", "The partial download failed verification. Clear it and try again.", "فشل التحقق من الجزء المنزّل. امسحه وحاول مرة أخرى."),
-        "tr.partialFull": ("下载断点空间已达 4 GB，请清除旧断点。", "Partial downloads use 4 GB. Clear old ones first.", "تشغل التنزيلات الجزئية 4 غيغابايت. امسح القديمة أولًا."),
-        "tr.diskFull": ("设备存储空间不足，请释放空间后重试。", "Not enough storage. Free up space and try again.", "لا توجد مساحة تخزين كافية. أفرغ بعض المساحة وحاول مرة أخرى."),
-        "tr.outOfOrder": ("收到越界或顺序错误的歌曲数据。", "Received song data out of range or out of order.", "وصلت بيانات أغنية خارج النطاق أو بترتيب خاطئ."),
-        "tr.shaFailed": ("歌曲 SHA-256 校验失败，文件未保存为已完成。", "The song failed its SHA-256 check and wasn’t saved.", "فشل فحص SHA-256 للأغنية ولم تُحفظ."),
-        "tr.badName": ("歌曲名称无效。", "Invalid song name.", "اسم الأغنية غير صالح."),
-        "tr.partialIncomplete": ("下载断点文件不完整，请清除断点后重试。", "The partial download is incomplete. Clear it and try again.", "الجزء المنزّل غير مكتمل. امسحه وحاول مرة أخرى."),
-        "tr.sourceDeleted": ("源歌曲已被删除。", "The original song was deleted.", "حُذفت الأغنية الأصلية."),
-        "tr.sourceModified": ("源歌曲已变更，传输停止。", "The original song changed, so the transfer stopped.", "تغيّرت الأغنية الأصلية فتوقف النقل."),
-        "tr.clearFailed": ("下载断点清理失败：%@", "Couldn’t clean up partial downloads: %@", "تعذّر تنظيف التنزيلات الجزئية: %@"),
-        "tr.networkSwitched": ("网络已切换，正在重新连接", "Network changed, reconnecting", "تغيّرت الشبكة، جارٍ إعادة الاتصال"),
-        "tr.peerOffline": ("对方已离线", "They went offline", "أصبح الطرف الآخر غير متصل"),
-        "tr.signalFailed": ("信令失败：%@", "Signalling failed: %@", "فشل تبادل الإشارات: %@"),
-        "tr.channelNotOpen": ("文件通道未打开。", "The file channel didn’t open.", "لم تُفتح قناة الملف."),
-        "tr.badRequest": ("下载请求无效。", "Invalid download request.", "طلب تنزيل غير صالح."),
-        "tr.notShared": ("请求的文件已停止分享。", "That file is no longer shared.", "لم يعد هذا الملف مشتركًا."),
-        "tr.badResume": ("续传位置无效。", "Invalid resume position.", "موضع الاستئناف غير صالح."),
-        "tr.sourceTruncated": ("源歌曲被删除或截断。", "The original song was deleted or cut short.", "حُذفت الأغنية الأصلية أو اقتُطعت."),
-        "tr.sendClosed": ("发送连接已关闭。", "The sending connection closed.", "أُغلق اتصال الإرسال."),
-        "tr.chunkFailed": ("文件分片发送失败。", "Sending part of the file failed.", "فشل إرسال جزء من الملف."),
-        "tr.noAck": ("接收方未确认完成。", "The receiver didn’t confirm completion.", "لم يؤكد المستلم الاكتمال."),
-        "tr.uploadEnded": ("上传已结束。", "Upload finished.", "انتهى الرفع."),
-        "tr.lookingUp": ("DHT 查询提供者…", "Looking up sources…", "جارٍ البحث عن مصادر…"),
-        "tr.cancelled": ("已取消，可重试或清除断点。", "Cancelled. Retry or clear the partial download.", "أُلغي. أعد المحاولة أو امسح الجزء المنزّل."),
-        "tr.clearPartialFailed": ("无法清除断点：%@", "Couldn’t clear the partial download: %@", "تعذّر مسح الجزء المنزّل: %@"),
-        "tr.waitingNetwork": ("网络断开，等待重连…", "Offline, waiting to reconnect…", "غير متصل، بانتظار إعادة الاتصال…"),
-        "tr.queryProviders": ("DHT 查询提供者（GET_PROVIDERS）…", "Looking up sources (GET_PROVIDERS)…", "جارٍ البحث عن مصادر (GET_PROVIDERS)…"),
-        "tr.noProviders": ("暂无在线提供者，稍后重试…", "No one online has it yet, retrying soon…", "لا أحد متصل يملكه حاليًا، ستُعاد المحاولة قريبًا…"),
-        "tr.resumeFrom": ("%1$@，将从 %2$d MB 处续传", "%1$@, resuming at %2$d MB", "%1$@، الاستئناف من %2$d ميغابايت"),
-        "tr.unreachable": ("提供者长时间不可达，断点已保留，可稍后重试。", "Sources stayed unreachable. The partial download is kept; try again later.", "تعذّر الوصول إلى المصادر. حُفظ الجزء المنزّل؛ حاول لاحقًا."),
-        "tr.connectionEnded": ("连接已结束。", "Connection ended.", "انتهى الاتصال."),
-        "tr.noChannel": ("无法创建文件通道。", "Couldn’t create the file channel.", "تعذّر إنشاء قناة الملف."),
-        "tr.connectingTo": ("连接 …%@", "Connecting to …%@", "جارٍ الاتصال بـ …%@"),
-        "tr.noDescription": ("无法生成连接描述。", "Couldn’t create the connection offer.", "تعذّر إنشاء عرض الاتصال."),
-        "tr.wrongAnswer": ("应答来源不符。", "The answer came from the wrong peer.", "جاء الرد من طرف غير متوقع."),
-        "tr.p2pTimeout": ("点对点连接超时（可能需要 TURN）", "Peer-to-peer connection timed out (TURN may be needed)", "انتهت مهلة الاتصال المباشر (قد يلزم TURN)"),
-        "tr.incompatible": ("对方协议不兼容。", "Their app version is incompatible.", "إصدار تطبيق الطرف الآخر غير متوافق."),
-        "tr.refused": ("对方拒绝：%@", "Refused: %@", "رُفض: %@"),
-        "tr.metaMismatch": ("对方返回的文件描述与广场信息不一致。", "The file they sent doesn’t match the Plaza listing.", "الملف المُرسل لا يطابق ما في الساحة."),
-        "tr.transferring": ("点对点传输中", "Transferring peer-to-peer", "جارٍ النقل المباشر"),
-        "tr.aborted": ("传输被中止：%@", "Transfer aborted: %@", "أُوقف النقل: %@"),
-        "tr.outOfRange": ("收到越界数据。", "Received data out of range.", "وصلت بيانات خارج النطاق."),
-        "tr.blockFailed": ("第 %d 块校验失败，换源重试", "Block %d failed verification, trying another source", "فشل التحقق من الجزء %d، جارٍ تجربة مصدر آخر"),
-        "tr.incomplete": ("文件不完整。", "The file is incomplete.", "الملف غير مكتمل."),
-        "tr.noAnswer": ("对方未应答", "No answer", "لا يوجد رد"),
-        "tr.createFailed": ("创建连接失败。", "Couldn’t create the connection.", "تعذّر إنشاء الاتصال."),
-        "tr.answerFailed": ("应答连接失败。", "Couldn’t answer the connection.", "تعذّر الرد على الاتصال."),
-        "tr.bufferFull": ("接收缓冲已满，正在恢复。", "Receive buffer full, recovering.", "امتلأ مخزن الاستلام، جارٍ الاستعادة."),
-        "tr.noResponse": ("对方长时间无响应", "They stopped responding", "توقف الطرف الآخر عن الاستجابة"),
-        "tr.controlFailed": ("控制消息发送失败。", "Couldn’t send a control message.", "تعذّر إرسال رسالة تحكم."),
-        "tr.p2pInterrupted": ("点对点连接中断", "Peer-to-peer connection interrupted", "انقطع الاتصال المباشر"),
-        "tr.p2pFailed": ("点对点连接失败", "Peer-to-peer connection failed", "فشل الاتصال المباشر"),
-        "tr.channelClosed": ("文件通道已关闭", "File channel closed", "أُغلقت قناة الملف"),
     ]
 
     // MARK: Moderation and community rules
@@ -321,7 +250,7 @@ enum L10n {
         "mod.reported": ("已收到举报，我们会在 24 小时内处理。此用户已为你隐藏。", "Thanks for reporting. We review reports within 24 hours. This person is now hidden for you.", "شكرًا على الإبلاغ. نراجع البلاغات خلال 24 ساعة. أصبح هذا الشخص مخفيًا عنك."),
         "mod.reportFailed": ("举报未能发送（%@）。此用户已为你隐藏，你也可以通过“邮件反馈”联系我们。", "The report couldn’t be sent (%@). This person is hidden for you; you can also reach us through Email Feedback.", "تعذّر إرسال البلاغ (%@). أصبح هذا الشخص مخفيًا عنك، ويمكنك أيضًا مراسلتنا عبر الملاحظات بالبريد."),
         "mod.blockTitle": ("拉黑「%@」？", "Block %@?", "حظر %@؟"),
-        "mod.blockMessage": ("你将不再看到此用户及其分享的歌曲。可在 设置 → 已拉黑的用户 中取消。", "You won’t see this person or their songs anymore. You can undo this in Settings → Blocked People.", "لن ترى هذا الشخص أو أغانيه بعد الآن. يمكنك التراجع من الإعدادات ← المحظورون."),
+        "mod.blockMessage": ("你将不再看到此用户及其听歌状态。可在 设置 → 已拉黑的用户 中取消。", "You won’t see this person or their songs anymore. You can undo this in Settings → Blocked People.", "لن ترى هذا الشخص أو أغانيه بعد الآن. يمكنك التراجع من الإعدادات ← المحظورون."),
         "mod.blockedUsers": ("已拉黑的用户", "Blocked People", "المحظورون"),
         "mod.noBlocked": ("你还没有拉黑任何人。", "You haven’t blocked anyone.", "لم تحظر أحدًا بعد."),
         "rules.title": ("广场社区规则", "Plaza Community Rules", "قواعد مجتمع الساحة"),
@@ -334,7 +263,7 @@ enum L10n {
             AURU MUSIC 对令人反感的内容和滥用行为零容忍。使用 Candy 广场即表示你同意：
 
             • 不使用色情、暴力、仇恨、歧视、骚扰、诈骗或违法的昵称和头像。
-            • 只分享你有权分享的音乐，不分享侵犯他人版权的文件。
+            • 请尊重他人版权，使用你有权公开的头像和昵称。
             • 不冒充他人，不发布垃圾信息或广告。
 
             你可以随时举报或拉黑任何用户：在用户旁点“…”。拉黑会立即为你隐藏此人；举报会发送给开发者，我们会在 24 小时内处理。被多名用户举报的资料会被自动隐藏，违反规则的用户会被永久移出广场，恕不另行通知。
@@ -343,7 +272,7 @@ enum L10n {
             AURU MUSIC has zero tolerance for objectionable content and abusive users. By using Candy Plaza you agree:
 
             • No sexual, violent, hateful, discriminatory, harassing, fraudulent or illegal nicknames or avatars.
-            • Share only music you have the right to share; never share files that infringe copyright.
+            • Respect copyright and use only names and avatars you have permission to display.
             • Don’t impersonate others or post spam or ads.
 
             You can report or block anyone at any time with the “…” button next to them. Blocking hides that person for you immediately; reports go to the developer and are reviewed within 24 hours. Profiles reported by several people are hidden automatically, and people who break these rules are removed from the Plaza permanently without notice.
@@ -352,7 +281,7 @@ enum L10n {
             لا يتسامح AURU MUSIC مطلقًا مع المحتوى المسيء أو المستخدمين المسيئين. باستخدامك ساحة Candy فإنك توافق على:
 
             • عدم استخدام أسماء مستعارة أو صور رمزية جنسية أو عنيفة أو تحضّ على الكراهية أو التمييز أو التحرّش أو الاحتيال أو مخالفة للقانون.
-            • مشاركة الموسيقى التي يحق لك مشاركتها فقط، وعدم مشاركة ملفات تنتهك حقوق النشر.
+            • احترم حقوق النشر واستخدم فقط الأسماء والصور التي يحق لك عرضها.
             • عدم انتحال شخصية الآخرين أو نشر رسائل مزعجة أو إعلانات.
 
             يمكنك الإبلاغ عن أي شخص أو حظره في أي وقت عبر زر «…» بجانبه. الحظر يخفي الشخص عنك فورًا، والبلاغات تُرسل إلى المطوّر وتُراجع خلال 24 ساعة. تُخفى تلقائيًا الملفات التي أبلغ عنها عدة أشخاص، ويُزال مخالفو هذه القواعد من الساحة نهائيًا دون إشعار.
@@ -375,9 +304,9 @@ enum L10n {
             你导入的歌曲、视频、歌词、封面，以及歌单、播放次数、最近播放和设置，都只保存在你的设备上，不会上传到开发者或任何第三方服务器。
 
             2. Candy 广场（可选）
-            只有在你同意社区规则并打开“公开正在听并分享歌曲”后，本应用才会向广场发布以下信息：你的昵称、头像（如已设置）、正在播放的歌名、艺人和播放状态、城市级大致位置，以及当前歌曲文件的名称、大小和校验值。广场使用设备上随机生成的匿名身份（加密公钥），不与你的姓名、手机号或 Apple ID 关联。
+            只有在你同意社区规则并打开“公开正在听”后，本应用才会向广场发布以下信息：你的昵称、头像（如已设置）、正在播放的歌名、艺人和播放状态、城市级大致位置。广场使用设备上随机生成的匿名身份（加密公钥），不与你的姓名、手机号或 Apple ID 关联。
             • 这些信息由开发者运营的节点服务器转发给其他在线用户。节点只在内存中保存在线状态，你离线后几分钟内删除，不保存歌曲文件。
-            • 其他用户下载你正在听的歌曲时，文件在双方设备之间点对点传输；建立连接时双方及中继服务器（STUN/TURN）可以看到对方的 IP 地址。
+            • iOS 广场不发送或接收歌曲文件。
             • 关闭开关后，本应用立即停止公开和分享，并通知节点将你移出广场。
 
             3. 位置
@@ -387,13 +316,13 @@ enum L10n {
             你拉黑的用户列表只保存在本机。举报某位用户时，本应用会把你的广场匿名身份、被举报者的身份、举报原因、对方的昵称和当前歌名发送到节点服务器，用于审核处理，最长保存 12 个月。
 
             5. 听歌识曲
-            只有在你点“开始识别”后才使用麦克风。本应用在设备上把声音转换为声纹特征，发送给 Apple 的 ShazamKit 服务进行比对；如果 Apple 未能识别，会把约 12 秒的录音发送给 ACRCloud 再次识别。识别结束后录音立即删除，本应用不会保存或上传其他音频。
+            点击开始识别后，应用使用麦克风生成声音特征并交给 Apple ShazamKit 识别歌曲，不保存录音。
 
             6. 通知
             通知为可选项，只用于本机提示导入完成，不使用推送服务器。
 
             7. 第三方服务
-            Apple ShazamKit（听歌识曲）、ACRCloud（听歌识曲备用）、公共 STUN 服务器（Google、Cloudflare，用于建立点对点连接）。这些服务按各自的隐私政策处理收到的数据。
+            Apple ShazamKit 提供听歌识曲服务，按 Apple 的隐私政策处理声音特征。
 
             8. 儿童
             本应用不面向 13 岁以下儿童，也不会有意收集儿童的个人信息。
@@ -418,9 +347,9 @@ enum L10n {
             The songs, videos, lyrics and artwork you import, and your playlists, play counts, recently played list and settings, stay on your device. They are not uploaded to the developer or any third party.
 
             2. Candy Plaza (optional)
-            Only after you agree to the community rules and turn on “Show and share what I’m playing” does the app publish to the Plaza: your nickname, your avatar (if set), the title, artist and playback state of the song you’re playing, your approximate city, and the name, size and checksum of that song’s file. The Plaza uses a random anonymous identity created on your device (a cryptographic public key); it is not linked to your name, phone number or Apple ID.
+            Only after you agree to the community rules and turn on “Show what I’m playing” does the app publish to the Plaza: your nickname, your avatar (if set), the title, artist and playback state of the song you’re playing and your approximate city. The Plaza uses a random anonymous identity created on your device (a cryptographic public key); it is not linked to your name, phone number or Apple ID.
             • The developer’s node servers relay this information to other people online. Nodes keep online status in memory only, delete it a few minutes after you go offline, and never store song files.
-            • When someone downloads the song you’re playing, the file goes directly between the two devices. To connect, both devices and the relay servers (STUN/TURN) can see each other’s IP address.
+            • The iOS Plaza does not send or receive song files.
             • Turning the switch off stops publishing and sharing immediately and tells the nodes to remove you from the Plaza.
 
             3. Location
@@ -430,13 +359,13 @@ enum L10n {
             Your block list stays on your device. When you report someone, the app sends your anonymous Plaza identity, theirs, the reason, and their nickname and current song to the node servers for review. Reports are kept for up to 12 months.
 
             5. Music Recognition
-            The microphone is used only after you tap Start Listening. The app turns the sound into an audio signature on your device and sends it to Apple’s ShazamKit service to find a match. If Apple finds none, about 12 seconds of the recording are sent to ACRCloud for a second try. The recording is deleted as soon as recognition ends; no other audio is stored or uploaded.
+            When you start recognition, the app uses your microphone to create an audio signature for Apple ShazamKit to identify the song. The app does not save recordings.
 
             6. Notifications
             Notifications are optional and only announce finished imports on your device. No push server is used.
 
             7. Third-Party Services
-            Apple ShazamKit (music recognition), ACRCloud (backup music recognition), and public STUN servers from Google and Cloudflare (to set up peer-to-peer connections). These services handle the data they receive under their own privacy policies.
+            Apple ShazamKit processes audio signatures under Apple’s privacy policy.
 
             8. Children
             The app is not directed at children under 13 and does not knowingly collect their personal information.
@@ -461,9 +390,9 @@ enum L10n {
             تبقى الأغاني والفيديوهات والكلمات والأغلفة التي تستوردها، وكذلك قوائم التشغيل وعدد مرات التشغيل وقائمة المُشغَّلة مؤخرًا والإعدادات، على جهازك فقط، ولا تُرفع إلى المطوّر أو أي جهة خارجية.
 
             2. ساحة Candy (اختيارية)
-            لا ينشر التطبيق في الساحة إلا بعد موافقتك على قواعد المجتمع وتفعيل «إظهار ما أستمع إليه ومشاركته»، وينشر حينها: اسمك المستعار، وصورتك الرمزية (إن وُجدت)، وعنوان الأغنية التي تستمع إليها وفنانها وحالة التشغيل، ومدينتك التقريبية، واسم ملف الأغنية وحجمه ومجموع التحقق الخاص به. تستخدم الساحة هوية مجهولة عشوائية تُنشأ على جهازك (مفتاح تشفير عام) ولا ترتبط باسمك أو رقم هاتفك أو Apple ID.
+            لا ينشر التطبيق في الساحة إلا بعد موافقتك على قواعد المجتمع وتفعيل «إظهار ما أستمع إليه»، وينشر حينها: اسمك المستعار، وصورتك الرمزية (إن وُجدت)، وعنوان الأغنية التي تستمع إليها وفنانها وحالة التشغيل، ومدينتك التقريبية. تستخدم الساحة هوية مجهولة عشوائية تُنشأ على جهازك (مفتاح تشفير عام) ولا ترتبط باسمك أو رقم هاتفك أو Apple ID.
             • تنقل خوادم المطوّر هذه المعلومات إلى المتصلين الآخرين. تحتفظ الخوادم بحالة الاتصال في الذاكرة فقط وتحذفها بعد دقائق من انقطاعك، ولا تخزّن ملفات الأغاني.
-            • عندما ينزّل أحدهم الأغنية التي تستمع إليها، ينتقل الملف مباشرة بين الجهازين. ولإنشاء الاتصال، يرى الجهازان وخوادم الترحيل (STUN/TURN) عنوان IP لكل منهما.
+            • لا ترسل الساحة في تطبيق iOS ملفات الأغاني ولا تستقبلها.
             • إيقاف المفتاح يوقف النشر والمشاركة فورًا ويطلب من الخوادم إزالتك من الساحة.
 
             3. الموقع
@@ -473,13 +402,13 @@ enum L10n {
             تبقى قائمة المحظورين على جهازك. عند الإبلاغ عن شخص، يرسل التطبيق هويتك المجهولة في الساحة وهويته وسبب البلاغ واسمه المستعار وأغنيته الحالية إلى الخوادم للمراجعة. تُحفظ البلاغات لمدة أقصاها 12 شهرًا.
 
             5. التعرّف على الموسيقى
-            لا يُستخدم الميكروفون إلا بعد الضغط على «ابدأ الاستماع». يحوّل التطبيق الصوت إلى بصمة صوتية على جهازك ويرسلها إلى خدمة ShazamKit من Apple للمطابقة. إذا لم تجد Apple نتيجة، تُرسل نحو 12 ثانية من التسجيل إلى ACRCloud لمحاولة ثانية. يُحذف التسجيل فور انتهاء التعرّف، ولا يُخزَّن أو يُرفع أي صوت آخر.
+            عند بدء التعرّف، يستخدم التطبيق الميكروفون لإنشاء بصمة صوتية لتحديد الأغنية عبر Apple ShazamKit. لا يحفظ التطبيق التسجيلات.
 
             6. الإشعارات
             الإشعارات اختيارية وتُعلمك على جهازك باكتمال الاستيراد فقط، دون أي خادم إشعارات.
 
             7. خدمات الجهات الخارجية
-            Apple ShazamKit (التعرّف على الموسيقى)، وACRCloud (تعرّف احتياطي)، وخوادم STUN العامة من Google وCloudflare (لإنشاء الاتصال المباشر). تعالج هذه الخدمات البيانات التي تتلقاها وفق سياسات الخصوصية الخاصة بها.
+            تعالج خدمة Apple ShazamKit البصمات الصوتية وفقًا لسياسة خصوصية Apple.
 
             8. الأطفال
             التطبيق غير موجّه للأطفال دون 13 عامًا، ولا يجمع معلوماتهم الشخصية عن قصد.
@@ -507,13 +436,13 @@ enum L10n {
             本应用用于管理和播放你合法持有的本地音频及视频文件。本应用不提供、托管或销售任何音乐和视频内容，你应自行负责文件的来源、备份和合法使用。
 
             3. Candy 广场与社区规则
-            Candy 广场是可选功能。使用广场前你需要同意社区规则。我们对令人反感的内容和滥用行为零容忍：禁止使用色情、暴力、仇恨、歧视、骚扰、诈骗或违法的昵称和头像，禁止冒充他人或发布垃圾信息，只能分享你有权分享的音乐。
+            Candy 广场是可选功能。使用广场前你需要同意社区规则。我们对令人反感的内容和滥用行为零容忍：禁止使用色情、暴力、仇恨、歧视、骚扰、诈骗或违法的昵称和头像，禁止冒充他人或发布垃圾信息。
 
             4. 举报、拉黑与处理
             你可以随时举报或拉黑其他用户。我们会在 24 小时内处理举报，对违规内容予以隐藏，并将违规用户永久移出广场。被多名用户举报的资料会被自动隐藏。我们可以在不另行通知的情况下限制或终止任何用户使用广场。
 
             5. 第三方服务
-            听歌识曲由 Apple ShazamKit 提供，并以 ACRCloud 作为备用，使用时也应遵守其服务规则。第三方服务的可用性可能发生变化。
+            听歌识曲由 Apple ShazamKit 提供，服务可用性可能发生变化。
 
             6. 文件操作
             应用提供从资料库移除或删除本地文件的选项。删除本地文件可能无法恢复，请在操作前自行备份。
@@ -536,13 +465,13 @@ enum L10n {
             The app manages and plays local audio and video files that you lawfully possess. It does not provide, host or sell music or video; you are responsible for your files’ source, backup and lawful use.
 
             3. Candy Plaza and Community Rules
-            Candy Plaza is optional and requires agreeing to the community rules first. There is zero tolerance for objectionable content and abusive users: no sexual, violent, hateful, discriminatory, harassing, fraudulent or illegal nicknames or avatars, no impersonation or spam, and share only music you have the right to share.
+            Candy Plaza is optional and requires agreeing to the community rules first. There is zero tolerance for objectionable content and abusive users: no sexual, violent, hateful, discriminatory, harassing, fraudulent or illegal nicknames or avatars, no impersonation or spam.
 
             4. Reports, Blocking and Enforcement
             You can report or block other people at any time. Reports are reviewed within 24 hours; offending content is hidden and offending users are removed from the Plaza permanently. Profiles reported by several people are hidden automatically. We may limit or end anyone’s access to the Plaza without notice.
 
             5. Third-Party Services
-            Music recognition is provided by Apple ShazamKit with ACRCloud as a backup, and is also subject to their terms. Availability of third-party services may change.
+            Music recognition uses Apple ShazamKit and is subject to its terms and availability.
 
             6. File Operations
             The app can remove library entries or delete local files. Deleted local files may be unrecoverable; keep your own backups.
@@ -565,13 +494,13 @@ enum L10n {
             يدير التطبيق ملفات الصوت والفيديو المحلية التي تملكها بصورة مشروعة ويشغّلها. لا يوفّر التطبيق أي موسيقى أو فيديو ولا يستضيفها ولا يبيعها، وأنت مسؤول عن مصدر ملفاتك ونسخها الاحتياطية واستخدامها المشروع.
 
             3. ساحة Candy وقواعد المجتمع
-            ساحة Candy اختيارية وتتطلب الموافقة على قواعد المجتمع أولًا. لا تسامح مطلقًا مع المحتوى المسيء والمستخدمين المسيئين: يُمنع استخدام أسماء مستعارة أو صور رمزية جنسية أو عنيفة أو تحضّ على الكراهية أو التمييز أو التحرّش أو الاحتيال أو مخالفة للقانون، ويُمنع انتحال الشخصية والرسائل المزعجة، ولا تُشارَك إلا الموسيقى التي يحق لك مشاركتها.
+            ساحة Candy اختيارية وتتطلب الموافقة على قواعد المجتمع أولًا. لا تسامح مطلقًا مع المحتوى المسيء والمستخدمين المسيئين: يُمنع استخدام أسماء مستعارة أو صور رمزية جنسية أو عنيفة أو تحضّ على الكراهية أو التمييز أو التحرّش أو الاحتيال أو مخالفة للقانون، ويُمنع انتحال الشخصية والرسائل المزعجة.
 
             4. البلاغات والحظر والتنفيذ
             يمكنك الإبلاغ عن الآخرين أو حظرهم في أي وقت. تُراجع البلاغات خلال 24 ساعة؛ ويُخفى المحتوى المخالف ويُزال المخالفون من الساحة نهائيًا. تُخفى تلقائيًا الملفات التي أبلغ عنها عدة أشخاص. يحق لنا تقييد وصول أي شخص إلى الساحة أو إنهاؤه دون إشعار.
 
             5. خدمات الجهات الخارجية
-            توفّر Apple ShazamKit خدمة التعرّف على الموسيقى مع ACRCloud كخدمة احتياطية، وتخضع كذلك لشروطهما. قد يتغيّر توفر خدمات الجهات الخارجية.
+            تخضع خدمة التعرّف على الموسيقى عبر Apple ShazamKit لشروطها ومدى توفرها.
 
             6. عمليات الملفات
             يمكن للتطبيق إزالة عناصر من المكتبة أو حذف الملفات المحلية. قد يتعذّر استرجاع الملفات المحذوفة؛ احتفظ بنسخك الاحتياطية.

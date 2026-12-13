@@ -16,7 +16,7 @@ const plist = fs.readFileSync(path.join(root, 'AURU MUSIC', 'Info.plist'), 'utf8
 function verifyViewScopes(source) {
     // This limited structural check is not a Swift parser or type-checker.
     const code = source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"\\])*"/g, '');
-    const required = new Set(['CandyPlazaView', 'CandyListenerRow', 'CandyListenButton', 'CandyProfileView']);
+    const required = new Set(['CandyPlazaView', 'CandyListenerRow', 'CandyProfileView']);
     let depth = 0;
     for (const match of code.matchAll(/\bstruct\s+(\w+)|[{}]/g)) {
         if (match[1]) {
@@ -73,21 +73,21 @@ function verifyGlobe() {
     // Markers come from signed coarse geo; one dot per 0.1° place.
     assert.ok(view.includes('String(format: "%.1f,%.1f", lat, lon)') && view.includes('CandyGlobeView(markers: places'));
     assert.ok(service.includes('geo = try? c.decodeIfPresent([Double].self, forKey: .geo)'));
-    assert.ok(service.includes('geo: visible ? geo : nil'));
+    assert.ok(service.includes('geo: visible ? (place?.geo ?? geo) : nil'));
 
     // Listen-while-downloading serves verified bytes only, and switches to the saved file.
     assert.ok(preview.includes('while data.currentOffset < min(end, available)'));
     assert.ok(preview.includes('loader?.update(available: file.size, source: url)'));
     assert.ok(transfer.includes('reportVerified(job, min(size, Int64(blockIndex) * Int64(candyBlockSize)))'));
     assert.ok(transfer.indexOf('guard digest == blocks[blockIndex]') < transfer.indexOf('reportVerified(job, min(size'), 'report after the block check');
-    assert.ok(service.includes('preview.stream(file, partial: transfers.partialURL(for: file)'));
-    assert.ok(view.includes('plaza.listen(file)') && view.includes('if playing { plaza.preview.pause() }'));
+    assert.ok(service.includes('files: [], seq: lastSeq') && service.includes('body.listening = CandyAnnouncedListening'));
+    assert.doesNotMatch(service, /body\.files\s*=|transfers\.|case "signal"|CandyTransferDisk|CandyPreviewPlayer/);
+    assert.doesNotMatch(view, /CandyListenButton|plaza\.(listen\(|download|preview)|selectedFile/);
+    assert.ok(view.includes('plaza.report(') && view.includes('plaza.block('));
 
-    // Zoom (pinch + buttons), lit playing places, animated listen button, import of received songs.
+    // Zoom (pinch + buttons), lit playing places, metadata only.
     assert.ok(globe.includes('UIPinchGestureRecognizer') && globe.includes('camera.camera?.orthographicScale = Double(1.1 / zoom)'));
     assert.ok(view.includes('marker.playing = marker.playing || (!listener.isOffline && listener.isPlaying)'));
-    assert.ok(view.includes('CandyEqualizer(animating: preview.phase == .playing)'));
-    assert.ok(view.includes('await library.importFiles(from: [url])'));
     assert.ok(!view.includes('个地点'), 'online/place counts are not shown');
     // No preview panel above the list; zoomed-in globe shows avatar + song bubbles.
     assert.ok(!view.includes('CandyPreviewBar'), 'preview progress panel removed');
@@ -96,10 +96,7 @@ function verifyGlobe() {
     const localLibrary = fs.readFileSync(path.join(root, 'AURU MUSIC', 'Services', 'LocalMusicLibrary.swift'), 'utf8');
     // 听听看 gives up quietly on files nobody can send; web peers carry no "网页端" label.
     assert.ok(transfer.includes('job.quick && fruitlessRounds >= 2') && transfer.includes('unavailable?(job.file)'));
-    assert.ok(service.includes('transfers.download(file, quick: true)') && service.includes('unavailableFiles[file.id] = at'));
-    assert.ok(!service.includes('网页端') && view.includes('Text("不可传输")'));
     assert.ok(localLibrary.includes('&& !Self.isPlazaDownload($0)') && localLibrary.includes('static let plazaDownloadsFolder = "Candy Downloads"'));
-    assert.ok(service.includes('"Candy Downloads"'));
     assert.ok(view.includes('.flatMap(spread)') && globe.includes('id.hasPrefix(selection + "#")'));
     // Avatars always pinned at the place; the list shows 10 with a random redraw.
     assert.ok(view.includes('ForEach(shownListeners)') && view.includes('private static let pageSize = 10'));
@@ -117,10 +114,7 @@ function verifySource() {
     assert.ok(rootView.includes('plaza.start()'));
     const settingsView = fs.readFileSync(path.join(root, 'AURU MUSIC', 'Views', 'SettingsView.swift'), 'utf8');
     assert.ok(settingsView.includes('plaza.setSharesListening($0)') && view.includes('ForEach(shownListeners)'));
-    assert.ok(view.includes('listener.region ?? "地区未知"'));
-    assert.ok(view.includes('download: { selectedFile = listener.file }'));
-    assert.ok(view.includes('Button("下载")') && view.includes('Button("取消", role: .cancel)'));
-    assert.ok(view.includes('plaza.cancelDownload(download.id)') && view.includes('plaza.retryDownload(download.file)'));
+    assert.ok(view.includes('listener.region ?? settings.text("pz.unknownRegion")'));
 
     // DHT protocol: the Go node, the Vue client and the iOS app must agree byte-for-byte.
     const read = (...parts) => fs.readFileSync(path.join(root, ...parts), 'utf8');
@@ -144,15 +138,15 @@ function verifySource() {
     assert.ok(service.includes('Data([0x08, 0x01, 0x12, 0x20])') && service.includes('Data([0x00, 0x24])'), 'libp2p Ed25519 peer ID encoding');
     assert.ok(service.includes('[0x01, 0x55, 0x12, 0x20]'), 'CIDv1 raw sha2-256 prefix');
     assert.ok(service.includes('kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly') && service.includes('Curve25519.Signing.PrivateKey'));
-    assert.ok(service.includes('NWPathMonitor()') && service.includes('transfers.networkChanged()'), 'reconnect on network switch');
+    assert.ok(service.includes('NWPathMonitor()') && service.includes('reconnectNow()'), 'reconnect on network switch');
     assert.ok(service.includes('willEnterForegroundNotification'));
     assert.ok(service.includes('https://music.webtrc.eu.cc/api/bootstrap') && service.includes('wss://music.webtrc.eu.cc/ws'));
     assert.ok(transfer.includes('func rewind(to target: Int64)') && transfer.includes('digest == blocks[blockIndex]'));
     assert.ok(transfer.includes('digest() == file.sha256') && transfer.includes('try handle?.synchronize()'));
     assert.doesNotMatch(service + transfer, /file-v2|transfer-request|share-retire|lease-refresh|gateway\/v2/, 'old hub protocol must be gone');
     const project = fs.readFileSync(path.join(root, 'MusicPlayer.xcodeproj', 'project.pbxproj'), 'utf8');
-    assert.equal((project.match(/CandyReliableTransfer.swift in Sources/g) || []).length, 2);
-    for (const file of ['CandyPlazaService', 'CandyPreviewPlayer', 'CandyGlobeView', 'CandyEarthLand', 'LibraryView']) {
+    assert.doesNotMatch(project, /CandyReliableTransfer|CandyPreviewPlayer|WebRTC/);
+    for (const file of ['CandyPlazaService', 'CandyGlobeView', 'CandyEarthLand', 'LibraryView']) {
         assert.equal((project.match(new RegExp(`${file}.swift in Sources`, 'g')) || []).length, 2, `${file} in Xcode target`);
     }
     assert.ok(service.includes('now - $0.value >= 60'));

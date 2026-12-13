@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
+    "postbuild": "node -e \"require('node:fs').cpSync('../store-assets/output/legal', 'dist/legal', { recursive: true })\"",
     "preview": "vite preview",
     "test": "node --test test/transfer.test.ts test/interop.test.ts"
   },

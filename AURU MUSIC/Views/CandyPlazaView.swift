@@ -4,14 +4,10 @@ import PhotosUI
 struct CandyPlazaView: View {
     @EnvironmentObject private var plaza: CandyPlazaService
     @EnvironmentObject private var settings: AppSettings
-    @EnvironmentObject private var player: MusicPlayerViewModel
-    @EnvironmentObject private var library: LocalMusicLibrary
     @Environment(\.colorScheme) private var colorScheme
     @State private var query = ""
-    @State private var selectedFile: CandyPlazaFile?
     @State private var selectedPlace: String?
     @State private var zoom: Double = 1
-    @State private var importing: Set<UUID> = []
     /// 0 shows the first page in the usual order; any other value is a random draw.
     @State private var shuffleSeed = 0
 
@@ -121,8 +117,6 @@ struct CandyPlazaView: View {
                 searchBar
                 globeCard
                 listenerList
-                transferTasks
-                receiveHistory
             }
             .padding(.horizontal, 16)
             .padding(.top, 10)
@@ -130,10 +124,6 @@ struct CandyPlazaView: View {
         }
         .scrollIndicators(.hidden)
         .task { plaza.start() }
-        .onChange(of: player.isPlaying) { playing in
-            // The library player and the preview never talk over each other.
-            if playing { plaza.preview.pause() }
-        }
         .onChange(of: markers.map(\.id)) { ids in
             let places = Set(ids.map { $0.split(separator: "#").first.map(String.init) ?? $0 })
             if let selectedPlace, !places.contains(selectedPlace) { self.selectedPlace = nil }
@@ -158,26 +148,6 @@ struct CandyPlazaView: View {
             Button(settings.text("ok"), role: .cancel) { reportResult = nil }
         } message: {
             Text(reportResult ?? "")
-        }
-        .confirmationDialog(
-            settings.text("pz.song"),
-            isPresented: Binding(
-                get: { selectedFile != nil },
-                set: { if !$0 { selectedFile = nil } }
-            ),
-            titleVisibility: .visible
-        ) {
-            if let selectedFile {
-                Button(settings.text("pz.download")) {
-                    plaza.download(selectedFile)
-                    self.selectedFile = nil
-                }
-                Button(settings.text("cancel"), role: .cancel) { self.selectedFile = nil }
-            }
-        } message: {
-            if let selectedFile {
-                Text(settings.format("pz.downloadConfirm", selectedFile.ownerName, selectedFile.name, Self.formatSize(selectedFile.size)))
-            }
         }
         .alert(settings.text("plaza"), isPresented: Binding(
             get: { plaza.errorMessage != nil },
@@ -342,16 +312,7 @@ struct CandyPlazaView: View {
             ForEach(shownListeners) { listener in
                 CandyListenerRow(
                     listener: listener,
-                    transfer: listener.file.flatMap { plaza.downloads[$0.id] },
-                    unavailable: listener.file.map { plaza.unavailableFiles[$0.id] != nil } ?? false,
-                    preview: plaza.preview,
                     locate: Self.placeKey(listener).map { key -> () -> Void in { withAnimation { selectedPlace = key } } },
-                    listen: {
-                        guard let file = listener.file else { return }
-                        player.pause()
-                        plaza.listen(file)
-                    },
-                    download: { selectedFile = listener.file },
                     report: { reason in Task { await report(listener, reason: reason) } },
                     block: { blockCandidate = listener }
                 )
@@ -378,127 +339,6 @@ struct CandyPlazaView: View {
         }
     }
 
-    private var receiveHistory: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(settings.text("pz.history")).font(.headline)
-                Spacer()
-                if !plaza.receiveHistory.isEmpty {
-                    Button(settings.text("pz.clearHistory")) { plaza.clearReceiveHistory() }
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                }
-            }
-            if plaza.receiveHistory.isEmpty {
-                Text(settings.text("pz.noHistory"))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, 8)
-            } else {
-                ForEach(plaza.receiveHistory) { entry in
-                    HStack(spacing: 10) {
-                        Image(systemName: "doc.fill")
-                            .foregroundStyle(.purple)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(entry.name).font(.subheadline.weight(.semibold)).lineLimit(1)
-                            Text(settings.format("pz.fromLine", entry.fromName ?? settings.text("pz.anonymous"), Self.formatSize(entry.size),
-                                                 entry.time.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(settings.language.locale))))
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                        }
-                        Spacer(minLength: 4)
-                        if let url = entry.localURL, FileManager.default.fileExists(atPath: url.path) {
-                            ShareLink(item: url) {
-                                Image(systemName: "square.and.arrow.up")
-                            }
-                            importButton(entry, url: url)
-                        } else {
-                            Text(settings.text("pz.fileRemoved"))
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .padding(11)
-                    .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 14))
-                }
-            }
-        }
-        .padding(15)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22))
-    }
-
-    /// Received songs live in Documents/Candy Downloads; importing copies one into the music library.
-    @ViewBuilder
-    private func importButton(_ entry: CandyPlazaHistory, url: URL) -> some View {
-        if isInLibrary(url) {
-            Text(settings.text("pz.imported"))
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.green)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(.green.opacity(0.13), in: Capsule())
-        } else if importing.contains(entry.id) {
-            ProgressView().controlSize(.small)
-        } else {
-            Button {
-                importing.insert(entry.id)
-                Task { @MainActor in
-                    await library.importFiles(from: [url])
-                    _ = importing.remove(entry.id)
-                }
-            } label: {
-                Label(settings.text("pz.import"), systemImage: "folder.badge.plus")
-                    .font(.caption2.weight(.bold))
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 5)
-                    .background(Color.purple.opacity(0.16), in: Capsule())
-            }
-            .buttonStyle(.plain)
-            .disabled(library.isImporting || !LocalMusicLibrary.supportedAudioExtensions.contains(url.pathExtension.lowercased()))
-        }
-    }
-
-    /// The library either indexed the received file itself or holds an imported copy of it.
-    private func isInLibrary(_ url: URL) -> Bool {
-        let path = url.standardizedFileURL.path
-        let name = url.deletingPathExtension().lastPathComponent
-        return library.tracks.contains { track in
-            track.fileURL.standardizedFileURL.path == path
-                || track.fileURL.deletingPathExtension().lastPathComponent == name
-        }
-    }
-
-    private var transferTasks: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            ForEach(plaza.downloads.values.sorted { $0.id < $1.id }) { download in
-                if !download.state.isComplete {
-                    VStack(alignment: .leading, spacing: 7) {
-                        Text(download.file.name).font(.subheadline.weight(.semibold)).lineLimit(1)
-                        Text(download.status).font(.caption).foregroundStyle(.secondary)
-                        HStack {
-                            switch download.state {
-                            case .downloading:
-                                ProgressView(value: download.progress)
-                                Text("\(Int(download.progress * 100))%").font(.caption.monospacedDigit())
-                                Button(settings.text("cancel")) { plaza.cancelDownload(download.id) }
-                            case .failed:
-                                Button(settings.text("pz.retry")) { plaza.retryDownload(download.file) }
-                                Button(settings.text("pz.clearPartial")) { plaza.clearDownloadPartial(download.file) }
-                            case .complete:
-                                EmptyView()
-                            }
-                        }
-                        .font(.caption.weight(.semibold))
-                    }
-                    .padding(12)
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
-                }
-            }
-        }
-    }
-
     private func report(_ listener: CandyPlazaListening, reason: CandyReportReason) async {
         if let error = await plaza.report(listener, reason: reason) {
             reportResult = settings.format("mod.reportFailed", error)
@@ -513,30 +353,14 @@ struct CandyPlazaView: View {
         return String(format: "%.1f,%.1f", lat, lon)
     }
 
-    fileprivate static func formatSize(_ size: Int64) -> String {
-        ByteCountFormatter.string(fromByteCount: size, countStyle: .file)
-    }
 }
 
 private struct CandyListenerRow: View {
     let listener: CandyPlazaListening
-    let transfer: CandyPlazaDownload?
-    /// 听听看 found nobody able to send this file just now.
-    let unavailable: Bool
-    let preview: CandyPreviewPlayer
     let locate: (() -> Void)?
-    let listen: () -> Void
-    let download: () -> Void
     let report: (CandyReportReason) -> Void
     let block: () -> Void
     @EnvironmentObject private var settings: AppSettings
-
-    private var isDownloading: Bool {
-        if case .downloading = transfer?.state { return true }
-        return false
-    }
-
-    private var isDownloaded: Bool { transfer?.state.isComplete == true }
 
     var body: some View {
         HStack(spacing: 11) {
@@ -554,27 +378,9 @@ private struct CandyListenerRow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-                if isDownloading, let transfer {
-                    ProgressView(value: transfer.progress).tint(.purple).frame(maxWidth: 160)
-                }
             }
             Spacer(minLength: 4)
-            CandyListenButton(
-                preview: preview,
-                fileID: listener.file?.id,
-                isSong: listener.file.map { CandyListenButton.isSong($0.name) } ?? true,
-                unavailable: unavailable && !isDownloaded,
-                enabled: listener.file != nil && (!listener.isOffline || isDownloaded),
-                listen: listen
-            )
-            Button(action: download) {
-                Image(systemName: isDownloaded ? "checkmark.circle.fill" : "arrow.down.circle")
-                    .font(.title3)
-                    .foregroundStyle(isDownloaded ? Color.green : Color.accentColor)
-            }
-            .buttonStyle(.plain)
-            .disabled(listener.file == nil || listener.isOffline || isDownloading || isDownloaded)
-            .accessibilityLabel(settings.text("pz.download"))
+            if listener.isPlaying && !listener.isOffline { Image(systemName: "waveform").foregroundStyle(Color.accentColor) }
             Menu {
                 Menu {
                     ForEach(CandyReportReason.allCases) { reason in
@@ -620,107 +426,6 @@ private struct CandyListenerRow: View {
             .fill(listener.isOffline ? Color.gray : Color.green)
             .frame(width: 10, height: 10)
             .overlay(Circle().stroke(Color(uiColor: .systemBackground), lineWidth: 2))
-    }
-}
-
-/// "听听看" until tapped; then an equalizer that dances while the preview plays.
-/// Tapping it again pauses or resumes that preview.
-private struct CandyListenButton: View {
-    @ObservedObject var preview: CandyPreviewPlayer
-    let fileID: String?
-    /// False for files that are not audio (video, documents…): the button is greyed out.
-    let isSong: Bool
-    /// Nobody could send the file just now: greyed out as 不可传输 for a minute.
-    let unavailable: Bool
-    let enabled: Bool
-    let listen: () -> Void
-    @EnvironmentObject private var settings: AppSettings
-
-    static func isSong(_ name: String) -> Bool {
-        LocalMusicLibrary.supportedAudioExtensions.contains(URL(fileURLWithPath: name).pathExtension.lowercased())
-    }
-
-    private var usable: Bool { isSong && (isCurrent || (enabled && !unavailable)) }
-
-    private var isCurrent: Bool { fileID != nil && preview.file?.id == fileID }
-
-    @State private var failure: String?
-
-    private var isFailed: Bool {
-        if case .failed = preview.phase { return true }
-        return false
-    }
-
-    var body: some View {
-        Button {
-            // A failed preview is retried; otherwise the button pauses/resumes the current one.
-            if isCurrent && !isFailed { preview.toggle() } else { listen() }
-        } label: {
-            Group {
-                if isCurrent && isFailed {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                } else if isCurrent && preview.phase == .buffering {
-                    ProgressView().controlSize(.mini).tint(.purple)
-                } else if isCurrent {
-                    CandyEqualizer(animating: preview.phase == .playing)
-                } else if unavailable {
-                    Text(settings.text("pz.unavailable"))
-                } else {
-                    Label(settings.text("pz.listen"), systemImage: "play.fill")
-                }
-            }
-            .font(.caption.weight(.bold))
-            .foregroundStyle(!usable ? Color.white.opacity(0.3) : (isCurrent ? Color.purple : Color.primary))
-            .frame(minWidth: isCurrent ? CGFloat(44) : nil, minHeight: CGFloat(16))
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .background(usable ? Color.purple.opacity(isCurrent ? 0.24 : 0.16) : Color.white.opacity(0.06), in: Capsule())
-        }
-        .buttonStyle(.plain)
-        .disabled(!usable)
-        .animation(.easeInOut(duration: 0.2), value: isCurrent)
-        .accessibilityLabel(isCurrent ? settings.text(preview.phase == .playing ? "pz.pausePreview" : "pz.resumePreview") : settings.text("pz.listen"))
-        .onChange(of: preview.phase) { phase in
-            // With no progress panel, a failed preview (e.g. Ogg, checksum mismatch) is explained once here.
-            guard isCurrent, case .failed(let message) = phase else { return }
-            failure = message
-        }
-        .alert(settings.text("pz.listen"), isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button(settings.text("ok"), role: .cancel) { failure = nil }
-        } message: {
-            Text(failure ?? "")
-        }
-    }
-}
-
-private struct CandyEqualizer: View {
-    let animating: Bool
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !animating)) { context in
-            HStack(alignment: .bottom, spacing: 2.5) {
-                ForEach(0..<4, id: \.self) { bar in
-                    Capsule().frame(width: 3, height: Self.height(bar: bar, time: context.date, animating: animating))
-                }
-            }
-            .frame(height: 15, alignment: .bottom)
-        }
-    }
-
-    private static func height(bar: Int, time: Date, animating: Bool) -> CGFloat {
-        guard animating else { return 7 }
-        let index = Double(bar)
-        let speed: Double = 6.0 + index * 1.9
-        let angle: Double = time.timeIntervalSinceReferenceDate * speed + index * 1.3
-        let level: Double = (Foundation.sin(angle) + 1.0) / 2.0
-        return CGFloat(4.0 + 11.0 * level)
-    }
-}
-
-private extension CandyPlazaDownload.State {
-    var isComplete: Bool {
-        if case .complete = self { return true }
-        return false
     }
 }
 

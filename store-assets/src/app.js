@@ -295,15 +295,13 @@ function screenPlaza(w, h) {
         </div>
         ${rows.map((p, k) => {
           const s = SONGS[p.song];
-          const btn = k === 0
-            ? `<div style="min-width:44px;height:30px;padding:0 10px;border-radius:20px;background:rgba(191,90,242,.24);display:flex;align-items:flex-end;justify-content:center;gap:2.5px;padding-bottom:7.5px">${[11, 6, 15, 9].map((v) => `<i style="display:block;width:3px;height:${v}px;border-radius:2px;background:${PURPLE}"></i>`).join('')}</div>`
-            : `<div style="height:30px;padding:0 10px;border-radius:20px;background:rgba(191,90,242,.16);display:flex;align-items:center;gap:4px;font-size:12px;font-weight:700">${ic('play', 11, '#fff')}${T.listen}</div>`;
+          const btn = k === 0 ? ic('wave', 18, PURPLE) : '';
           return `<div style="display:flex;align-items:center;gap:11px;padding:10px;border-radius:14px;background:rgba(255,255,255,.035)">
             <div style="position:relative">${avatarHTML(p, 38)}<span style="position:absolute;right:-1px;bottom:-1px;width:10px;height:10px;border-radius:50%;background:#30D158;border:2px solid #000"></span></div>
             <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">
               <div style="display:flex;gap:5px;align-items:baseline"><span style="font-size:15px;font-weight:600">${p.name}</span><span class="sec" style="font-size:11px">${p.city}</span></div>
               <div class="sec" style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s.t} · ${s.a}</div></div>
-            ${btn}${ic('down', 22, BLUE, 1.7)}<span style="width:20px;display:grid;place-items:center">${ic('ellipsis', 16, 'rgba(235,235,245,.6)')}</span></div>`;
+            ${btn}<span style="width:20px;display:grid;place-items:center">${ic('ellipsis', 16, 'rgba(235,235,245,.6)')}</span></div>`;
         }).join('')}
       </div>
     </div>

@@ -2,6 +2,15 @@ import CryptoKit
 import Foundation
 import WebRTC
 
+struct CandyPlazaFile: Codable, Identifiable, Hashable, Sendable {
+    var id: String // content CID (CIDv1 raw sha2-256)
+    var name: String
+    var size: Int64
+    var ownerId: String? = nil // peer ID of the announcer
+    var ownerName: String
+    var sha256: String? = nil
+}
+
 // AURU file protocol over one ordered, reliable RTCDataChannel ("auru-file/1").
 // Identical to web/src/lib/transfer.ts:
 //   R→S  {"t":"get","cid":C,"offset":N}            N is a multiple of 1 MiB

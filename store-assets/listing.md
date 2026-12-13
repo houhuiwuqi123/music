@@ -1,5 +1,6 @@
 # AURU MUSIC — App Store 上架文案
 
+> 发行范围为 App Store Connect 中除中国大陆外的所有可选地区，保留香港、澳门和台湾。提交前核对实际勾选结果。
 > Bundle ID `com.jiabin.aurumusic` · 版本 1.0.8 (8) · 仅 iPhone · iOS 16+
 > 截图见 `output/`（由 `npm run render` 生成），字符上限按 App Store Connect 规则核对过。
 > 截图在 `output/promo/`（7 张，英文，1290×2796）。`output/creative/` 是两种真机效果图（产品页、搜索结果），各有 5244×2950、3840×2560、1920×1280 三个尺寸。上传后用 App Store Connect 的 Preview 工具检查 iPhone、iPad 和深色模式下的裁切效果。
@@ -13,7 +14,7 @@
 | App 名称 | AURU MUSIC - 本地音乐播放器 | 30 |
 | 副标题 | 无损播放 · 同步歌词 · 听歌识曲 | 30 |
 | 主类别 / 次类别 | 音乐 / 娱乐 | |
-| 年龄分级 | 12+（广场含用户昵称、头像等用户生成内容） | |
+| 年龄分级 | 按实际功能填写 App Store Connect 年龄分级问卷，包含用户生成内容 | |
 
 ### 推广文本（170 字内，可随时修改，无需审核）
 
@@ -47,7 +48,7 @@ AURU MUSIC 是一款为本地音乐打造的播放器。没有广告，不用注
 
 【Candy 广场】
 • 在一颗可旋转、可缩放的地球上，看到此刻在线的听众点亮各自的城市
-• 设置昵称和头像，分享你正在听的歌；对别人的歌点“听听看”
+• 设置昵称和头像，自愿公开歌名、艺人和播放状态，看看大家在听什么
 • 只使用城市级的大致位置，不获取精确定位；可在设置里随时关闭公开
 • 遇到不友善的人，可一键举报或拉黑
 
@@ -55,10 +56,10 @@ AURU MUSIC 是一款为本地音乐打造的播放器。没有广告，不用注
 • 身边响起好听的歌？点一下就能识别歌名和艺人（Apple 识曲技术）
 
 【隐私】
-• 你的歌曲、歌单、播放记录都保存在本机，不需要账号
+• 歌单和播放记录保存在本机，广场不传输歌曲文件。
 • 麦克风只在你主动使用听歌识曲时启用
 
-AURU MUSIC 只播放你自己导入的本地文件，不提供、不出售任何音乐内容。请只导入和分享你有权使用的音乐。
+请只导入你有权使用的音乐。
 
 有建议或问题？欢迎在 App 内“设置 → 邮件反馈”联系我们。
 
@@ -119,7 +120,7 @@ LIBRARY AND PLAYLISTS
 
 CANDY PLAZA
 • A spinning, zoomable globe where online listeners light up their cities
-• Set a nickname and avatar, share what you're playing, and tap "Listen" on other people's songs
+• Choose a nickname and avatar, see what others are playing and optionally show your current track
 • City-level location only, never your precise position; turn sharing off any time in Settings
 • Report or block anyone with one tap
 
@@ -127,10 +128,10 @@ RECOGNIZE MUSIC
 • Hear a song you like? Tap once to find its title and artist, powered by Apple’s music recognition
 
 PRIVACY
-• Your songs, playlists and play history stay on your device. No account needed
+• Playlists and play history stay on your device. Plaza does not transfer song files.
 • The microphone is used only when you start music recognition
 
-AURU MUSIC plays the local files you import. It does not provide or sell music. Only import and share music you have the right to use.
+AURU MUSIC plays local files you import. Only import music you have the right to use.
 
 Questions or ideas? Use Settings → Email Feedback in the app.
 
@@ -180,26 +181,26 @@ Candy Plaza (second tab) shows people listening right now on a globe. Before any
 - Block: tap "…" → Block. The person and their songs disappear immediately; Settings → Plaza → Blocked People lists and unblocks them.
 - Nicknames are filtered for objectionable words on the device and on the server.
 - Contact: Settings → Email Feedback.
-Location is coarse, city-level only (NSLocationDefaultAccuracyReduced). Sharing what you play is off by default; the user turns it on in the rules sheet or Settings → Plaza. The app does not host or sell music; users may only share files they have the right to share.
+Sharing is off by default. Enable it in the rules sheet or Settings → Plaza to display a nickname, avatar, city, title, artist and playback status. The iOS app cannot send, download or stream songs through Plaza.
 
-Music recognition (Library → Recognize Music) uses Apple ShazamKit and starts only after the user taps Start Listening. If ShazamKit finds no match, the same short recording is sent to ACRCloud as a fallback.
+Music recognition (Library → Recognize Music) uses Apple ShazamKit and starts only after the user taps Start Listening. The app does not save the recording or send it to another recognition service.
 ```
 
 ---
 
 ## 五、App 隐私（App Store Connect → App 隐私）参考
 
-按当前代码的实际行为申报（全部“不与身份关联”“不用于追踪”）：
+以下为待核对的数据流。核实服务器及第三方的数据留存、用途和关联方式后逐项申报。广场使用公钥生成的 peer ID，不能仅凭免注册认定数据不与身份关联。
 
 | 数据类型 | 内容 | 用途 |
 |---|---|---|
 | 位置 → 大致位置 | 城市级位置（开启广场分享时） | App 功能 |
 | 用户内容 → 照片或视频 | 广场头像 | App 功能 |
-| 用户内容 → 音频数据 | 听歌识曲：声纹发给 Apple，未识别时约 12 秒录音发给 ACRCloud | App 功能 |
-| 用户内容 → 其他用户内容 | 昵称、正在听的歌名与艺人、分享的歌曲文件信息、举报内容 | App 功能 |
+| 用户内容 → 音频数据 | 听歌识曲：ShazamKit 使用声音特征进行比对，应用不保存录音。按实际留存情况核实是否需要披露 | App 功能 |
+| 用户内容 → 其他用户内容 | 昵称、正在听的歌名与艺人、举报内容 | App 功能 |
 | 标识符 → 用户 ID | 广场匿名身份（设备生成的公钥 / peer ID） | App 功能 |
 
-隐私政策网址：App Store Connect 要求一个公开网址。把 `output/legal/` 整个文件夹（`privacy.html`、`terms.html`、`icon.png`）上传到静态站点，例如 `https://music.webtrc.eu.cc/legal/privacy.html`。各语言填对应锚点：简体中文 `…/privacy.html#zh`，英文 `#en`，阿拉伯文 `#ar`。服务条款不是必填项：可以在描述末尾附上 `terms.html` 的链接，或把正文粘贴到 App Store Connect「许可协议」里的自定 EULA（那里只能填文本，不能填网址）；不填的话默认使用 Apple 的标准 EULA。改了 App 内文本后运行 `npm run legal` 重新生成。
+隐私政策网址：App Store Connect 要求一个公开网址。Web 项目的 `npm run build` 会将 `output/legal/` 复制到 `web/dist/legal/`。部署后确认以下网址打开的是隐私政策而非广场首页，再填入后台： `https://music.webtrc.eu.cc/legal/privacy.html`。各语言填对应锚点：简体中文 `…/privacy.html#zh`，英文 `#en`，阿拉伯文 `#ar`。服务条款不是必填项：可以在描述末尾附上 `terms.html` 的链接，或把正文粘贴到 App Store Connect「许可协议」里的自定 EULA（那里只能填文本，不能填网址）；不填的话默认使用 Apple 的标准 EULA。改了 App 内文本后运行 `npm run legal` 重新生成。
 
 ---
 
@@ -243,7 +244,7 @@ AURU MUSIC مشغّل أنيق وخالٍ من الإعلانات للموسيق
 
 ساحة Candy
 • كرة أرضية دوّارة قابلة للتكبير تضيء عليها مدن المستمعين المتصلين
-• اختر اسمًا مستعارًا وصورة رمزية، وشارك ما تستمع إليه، واضغط «استمع» على أغاني الآخرين
+• اختر اسمًا مستعارًا وصورة رمزية واعرض عنوان الأغنية واسم الفنان وحالة التشغيل إن أردت
 • موقع على مستوى المدينة فقط، ويمكنك إيقاف المشاركة في أي وقت
 • يمكنك الإبلاغ عن أي شخص أو حظره بلمسة
 
@@ -251,10 +252,10 @@ AURU MUSIC مشغّل أنيق وخالٍ من الإعلانات للموسيق
 • تسمع أغنية تعجبك؟ اضغط مرة واحدة لمعرفة اسمها وفنانها
 
 الخصوصية
-• تبقى أغانيك وقوائمك وسجل التشغيل على جهازك، بلا حساب
+• تبقى قوائم التشغيل وسجل التشغيل على جهازك. لا تنقل الساحة ملفات الأغاني.
 • لا يُستخدم الميكروفون إلا عند بدء التعرّف على الموسيقى
 
-يشغّل AURU MUSIC الملفات المحلية التي تستوردها فقط، ولا يوفّر الموسيقى أو يبيعها. استورد وشارك فقط الموسيقى التي يحق لك استخدامها.
+استورد فقط الموسيقى التي يحق لك استخدامها.
 
 ### الكلمات المفتاحية
 

@@ -97,7 +97,7 @@ backend_hash() {
     \( \( -name '*.go' ! -name '*_test.go' \) -o -name go.mod -o -name go.sum \) -print
 }
 web_hash() {
-  tree_hash "$REPO_DIR/web" index.html package.json package-lock.json vite.config.ts tsconfig.json src public -type f
+  tree_hash "$REPO_DIR/web" index.html package.json package-lock.json vite.config.ts tsconfig.json src public ../store-assets/output/legal -type f
 }
 read_stamp() { [ -f "$1" ] && tr -d '\r\n' <"$1" || true; }
 

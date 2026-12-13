@@ -21,7 +21,7 @@ const between = (source, start, end) => {
 const service = read('CandyPlazaService.swift');
 const transfer = read('CandyReliableTransfer.swift');
 const parts = [
-    between(service, 'struct CandyPlazaFile:', 'struct CandyPlazaHistory:'),
+    between(transfer, 'struct CandyPlazaFile:', '// AURU file protocol'),
     between(service, 'struct CandyEnvelope:', 'private struct CandyGatewayMessage'),
     between(service, 'enum CandyCodec', '// MARK: - Service'),
     between(transfer, 'let candyBlockSize', 'struct CandySignal:'),
