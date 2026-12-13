@@ -23,7 +23,7 @@ export interface PlazaBody {
   region?: string
   /** coarse [lat, lon] from the node's GeoIP (0.1°), shown on the iOS globe */
   geo?: [number, number]
-  client?: 'ios' | 'web'
+  client?: 'ios' | 'ios-v2' | 'web'
   via: string[]
   listening?: { title: string; artist: string; isPlaying: boolean }
   files: PlazaFile[]

@@ -58,7 +58,8 @@ type ReportBody struct {
 }
 
 type Moderation struct {
-	dir string
+	avatarMu sync.Mutex
+	dir      string
 
 	mu          sync.Mutex
 	banned      map[string]bool
@@ -94,6 +95,7 @@ func (m *Moderation) Run(ctx context.Context) {
 			return
 		case <-ticker.C:
 			m.Reload()
+			m.expireAvatars(time.Now())
 		}
 	}
 }

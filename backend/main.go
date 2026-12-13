@@ -173,6 +173,17 @@ func routes(n *node.Node, ice func(string) []node.ICEServer, region func(*http.R
 // withReports adds POST /api/report: a plaza user's signed report about another user.
 func withReports(next http.Handler, mod *node.Moderation) http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/avatars", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, mod.ApprovedAvatars())
+	})
+	mux.HandleFunc("POST /api/avatars", func(w http.ResponseWriter, r *http.Request) {
+		var env node.Envelope
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&env) != nil || mod.QueueAvatar(env, time.Now()) != nil {
+			writeJSONStatus(w, http.StatusBadRequest, map[string]any{"ok": false})
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true})
+	})
 	mux.HandleFunc("POST /api/report", func(w http.ResponseWriter, r *http.Request) {
 		var env node.Envelope
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&env); err != nil {

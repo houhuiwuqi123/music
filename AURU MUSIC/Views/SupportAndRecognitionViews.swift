@@ -88,7 +88,13 @@ final class SongRecognitionService: NSObject, ObservableObject {
 
     fileprivate func shazamFound(_ item: SHMatchedMediaItem?, attempt: Int) {
         guard generation == attempt, state == .listening, let item, let title = item.title, !title.isEmpty else { return }
-        finish(title: title, artist: item.artist ?? "", artworkURL: item.artworkURL, appleMusicURL: item.appleMusicURL)
+        let link = item.appleMusicURL.flatMap { url -> URL? in
+            guard url.scheme?.lowercased() == "https", url.host?.lowercased() == "music.apple.com",
+                  url.user == nil, url.password == nil, url.path.count > 1 else { return nil }
+            return url
+        }
+        let artwork = link != nil && item.artworkURL?.scheme?.lowercased() == "https" ? item.artworkURL : nil
+        finish(title: title, artist: item.artist ?? "", artworkURL: artwork, appleMusicURL: link)
     }
 
     private func finish(title: String, artist: String, artworkURL: URL?, appleMusicURL: URL?) {
@@ -232,11 +238,18 @@ struct SongRecognitionView: View {
         switch recognizer.state {
         case .found:
             VStack(spacing: 10) {
-                AsyncImage(url: recognizer.artworkURL) { image in image.resizable().scaledToFill() } placeholder: {
-                    Image(systemName: "music.note").font(.largeTitle)
+                if let artwork = recognizer.artworkURL, let destination = recognizer.appleMusicURL {
+                    Link(destination: destination) {
+                        AsyncImage(url: artwork) { phase in
+                            if let image = phase.image { image.resizable().scaledToFit() }
+                            else { Image(systemName: "music.note").font(.largeTitle) }
+                        }
+                        .frame(width: 84, height: 84)
+                    }
+                    .accessibilityLabel(settings.text("openAppleMusic"))
+                } else {
+                    Image(systemName: "music.note").font(.largeTitle).accessibilityHidden(true)
                 }
-                .frame(width: 84, height: 84)
-                .clipShape(RoundedRectangle(cornerRadius: 18))
                 Text(recognizer.title).font(.title2.bold()).multilineTextAlignment(.center)
                 Text(recognizer.artist).foregroundStyle(.secondary)
                 if let url = recognizer.appleMusicURL {

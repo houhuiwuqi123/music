@@ -29,7 +29,7 @@ struct CandyReportBody: Encodable, Sendable {
 
 enum CandyModeration {
     static let reportPrefix = "auru-report:"
-    static let rulesKey = "candy_rules_accepted_v1"
+    static let rulesKey = "candy_rules_accepted_v2"
     static let blockedKey = "candy_blocked_peers"
 
     static func loadBlocked() -> [CandyBlockedPeer] {

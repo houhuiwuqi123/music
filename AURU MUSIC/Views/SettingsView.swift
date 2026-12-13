@@ -35,7 +35,8 @@ struct SettingsView: View {
                         get: { plaza.sharesListening },
                         set: { plaza.setSharesListening($0) }
                     ))
-                    Text(settings.text("pz.shareFooter"))
+                    .disabled(!plaza.rulesAccepted)
+                    Text(settings.text(plaza.rulesAccepted ? "pz.shareFooter" : "rules.gate"))
                         .font(.caption).foregroundStyle(.secondary)
                     NavigationLink(settings.text("mod.blockedUsers")) { CandyBlockedListView() }
                     NavigationLink(settings.text("rules.link")) { CandyRulesDocumentView() }

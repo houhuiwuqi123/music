@@ -163,3 +163,21 @@ S→C {"type":"plaza-update","entry"} / {"type":"plaza-remove","peerId"} / {"typ
 更新数据库：`scripts/update-geoip.sh [all|geolite|ip2region]`，下载到 `backend/`。GeoLite2 需要免费的
 MaxMind 账号（`MAXMIND_ACCOUNT_ID`、`MAXMIND_LICENSE_KEY`，环境变量或 `/etc/webtrc.env`）。之后
 `sudo ./deploy.sh install` 把有变化的数据库复制到安装目录并重启；仓库里没有 ip2region 文件时 install 会自动下载。
+
+## iOS 1.0.8 (2) 头像审核
+
+先部署本分支编译的 Go 节点。旧版预编译文件不提供审核 API。保持现有节点身份、参数和 state 目录。仅公开反向代理的 /api/ 和 /ws 服务，禁止把 state 设为静态目录。GET /api/avatars 成功时返回已批准的摘要数组，空数组为正常状态。POST /api/avatars 仅接收近期签名的 96×96 JPEG。请限制上传速率，保留现有不记录真实访客 IP 的配置。
+
+用服务进程的用户执行以下命令。若自定义过 -moderation-dir，按实际路径设置 MODERATION_DIR。多个节点需同步 approved 目录。无需重启即可生效。
+
+    export MODERATION_DIR=/www/wwwroot/webtrc/backend/state
+    bash backend/review-avatar.sh list
+
+通过受控的内部连接查看列出的待审图。核对是否违反社区规则、涉嫌侵犯他人权利或含有不适合公开的个人信息。每张图片只选择以下一个操作，将示例路径替换为 list 输出的相对路径。
+
+    bash backend/review-avatar.sh approve pending/PEER-DIGEST.jpg
+    bash backend/review-avatar.sh reject pending/PEER-DIGEST.jpg
+
+两项操作均删除审阅副本。批准命令返回摘要，请在受限的审核记录中保留与举报目标对应的摘要以便撤销。撤销命令为 `bash backend/review-avatar.sh revoke DIGEST`。节点在线时每 15 秒清理超过七天的待审图。每个身份最多一张，队列上限为 512。拒绝或过期后用户可再次选图。iOS 每 30 秒刷新审批，审核不可用时只显示昵称首字。照片未获批准不影响听歌分享。
+
+上线前在两个新版客户端验证更新规则、默认关闭分享、未审不显示、批准后显示、撤销后隐藏、举报拉黑和关闭分享。iOS 仅显示声明 ios-v2 且文件列表为空的听歌动态，排除旧客户端及网页版动态。客户端版本标记本身不是身份证明，头像还需通过独立摘要校验。

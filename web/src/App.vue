@@ -183,7 +183,7 @@ const sharing = settled(() => s.status === 'online' && s.reachable, (v) => v)
               <div class="peer-line">
                 <strong>{{ e.body.name }}</strong>
                 <span class="muted"> · {{ e.body.region || '地区未知' }}</span>
-                <span class="badge">{{ e.body.client === 'ios' ? 'iOS' : 'Web' }}</span>
+                <span class="badge">{{ e.body.client?.startsWith('ios') ? 'iOS' : 'Web' }}</span>
                 <span v-if="e.offline" class="badge gray">离线</span>
               </div>
               <div v-if="e.body.listening" class="listening">

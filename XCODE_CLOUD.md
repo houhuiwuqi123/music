@@ -18,7 +18,7 @@
 | Action | Archive，iOS，AURU MUSIC，Release |
 | Distribution Preparation | TestFlight and App Store |
 | Post-Actions | 首次暂不自动分发给测试组 |
-| Build Number | 在 Xcode Cloud 设置中核对下一个编号，高于该版本已上传的编号，建议从 9 或更高开始 |
+| Build Number | 在 Xcode Cloud 设置中核对下一个编号，高于该版本已上传的编号，1.0.8 (1) 已上传后下一次应为 2 |
 
 ## 验收
 

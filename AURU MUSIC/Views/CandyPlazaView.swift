@@ -447,6 +447,10 @@ private struct CandyProfileView: View {
                 PhotosPicker(selection: $photo, matching: .images) {
                     Label(settings.text("pz.chooseAvatar"), systemImage: "photo")
                 }
+                if image != nil || (!removesAvatar && plaza.hasUnapprovedAvatar) {
+                    Text(settings.text(image == nil ? "pz.notPublic" : "pz.reviewNotice"))
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
                 if let image {
                     Image(uiImage: image).resizable().scaledToFit().frame(height: 100)
                 } else if !removesAvatar, let encoded = plaza.avatar,
@@ -456,22 +460,28 @@ private struct CandyProfileView: View {
                 Button(settings.text("pz.removeAvatar"), role: .destructive) {
                     image = nil
                     photo = nil
+                    loading = false
                     removesAvatar = true
                 }
                 if loading { ProgressView() }
                 if let profileError { Text(profileError).foregroundStyle(.red) }
             }
+            .disabled(loading)
             .navigationTitle(settings.text("pz.profileTitle"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(settings.text("cancel")) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(settings.text("save")) {
-                        if plaza.updateProfile(name: name, image: image, removeAvatar: removesAvatar) {
-                            dismiss()
-                        } else {
-                            profileError = plaza.errorMessage
+                    Button(settings.text(image == nil ? "save" : "pz.submitAvatar")) {
+                        loading = true
+                        Task { @MainActor in
+                            if await plaza.updateProfile(name: name, image: image, removeAvatar: removesAvatar) {
+                                dismiss()
+                            } else {
+                                profileError = plaza.errorMessage
+                            }
+                            loading = false
                         }
                     }
                     .disabled(loading || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || name.count > 40)

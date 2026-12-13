@@ -393,7 +393,7 @@ final class CandyPlazaService: ObservableObject {
         let defaults = UserDefaults.standard
         let initialNickname = defaults.string(forKey: "candy_nickname") ?? "\(L10n.text("pz.guest"))\(Int.random(in: 1000...9999))"
         let initialAvatar = defaults.string(forKey: "candy_avatar")
-        let initialSharesListening = defaults.object(forKey: "candy_shares_listening") as? Bool ?? false
+        let initialSharesListening = defaults.bool(forKey: CandyModeration.rulesKey) && defaults.bool(forKey: "candy_shares_listening")
         var cachedNodes: [CandyNodeInfo] = []
         if let data = defaults.data(forKey: "candy_bootstrap_nodes"),
            let decoded = try? JSONDecoder().decode([CandyNodeInfo].self, from: data) {
@@ -424,6 +424,7 @@ final class CandyPlazaService: ObservableObject {
             return
         }
         hasStarted = true
+        Task { await refreshApprovals() }
         if sharesListening { cityLocator.request() }
         pathMonitor.pathUpdateHandler = { [weak self] path in
             let satisfied = path.status == .satisfied
@@ -443,7 +444,10 @@ final class CandyPlazaService: ObservableObject {
             }
         }
         timers = [
-            repeating(seconds: 30) { $0.announce() },
+            repeating(seconds: 30) { service in
+                Task { await service.refreshApprovals() }
+                service.announce()
+            },
             repeating(seconds: 25) { service in
                 service.socket?.sendPing { error in
                     guard error != nil else { return }
@@ -460,9 +464,9 @@ final class CandyPlazaService: ObservableObject {
     func acceptRules(sharesListening share: Bool) {
         rulesAccepted = true
         userDefaults.set(true, forKey: CandyModeration.rulesKey)
+        userDefaults.set(share, forKey: "candy_shares_listening")
         if share != sharesListening {
             sharesListening = share
-            userDefaults.set(share, forKey: "candy_shares_listening")
         }
         start()
         announce()
@@ -748,10 +752,11 @@ final class CandyPlazaService: ObservableObject {
         let blocked = Set(blockedPeers.map(\.id))
         listeners = entries.values.compactMap { entry -> CandyPlazaListening? in
             let body = entry.body
-            guard !blocked.contains(body.peerId), CandyModeration.isNameAllowed(body.name) else { return nil }
-            // Prefer the song being listened to; web peers show their (first) uploaded file.
-            guard body.listening != nil || !entry.offline else { return nil }
-            let title = body.listening?.title ?? L10n.text("pz.online")
+            // Only display peers that declared the new rules and send no files.
+            guard body.client == "ios-v2", body.files.isEmpty, let song = body.listening,
+                  !blocked.contains(body.peerId), CandyModeration.isNameAllowed(body.name),
+                  CandyModeration.isNameAllowed(song.title), CandyModeration.isNameAllowed(song.artist) else { return nil }
+            let title = song.title
             var offlineAt: Int64?
             if entry.offline {
                 offlineAt = offlineSince[body.peerId] ?? now
@@ -762,7 +767,7 @@ final class CandyPlazaService: ObservableObject {
             return CandyPlazaListening(clientId: body.peerId, ownerName: body.name, title: title,
                 artist: body.listening?.artist ?? "",
                 isPlaying: body.listening?.isPlaying ?? false, region: body.region,
-                latitude: geo?[0], longitude: geo?[1], avatar: body.avatar,
+                latitude: geo?[0], longitude: geo?[1], avatar: approvedAvatar(body.avatar, owner: body.peerId),
                 offlineAt: offlineAt)
         }.sorted { $0.clientId < $1.clientId }
     }
@@ -828,13 +833,63 @@ final class CandyPlazaService: ObservableObject {
     // MARK: Publishing
 
     func setSharesListening(_ enabled: Bool) {
+        guard rulesAccepted else { return }
         sharesListening = enabled
         userDefaults.set(enabled, forKey: "candy_shares_listening")
         if enabled { cityLocator.request() }
         announce()
     }
 
-    func updateProfile(name: String, image: UIImage?, removeAvatar: Bool) -> Bool {
+    @Published private var approvals: Set<String> = []
+    private var approvalsExpire = Date.distantPast
+    private static let reviewURL = bootstrapURL.deletingLastPathComponent().appendingPathComponent("avatars")
+
+    private func approvedAvatar(_ photo: String?, owner: String) -> String? {
+        guard let photo, !approvals.isEmpty, approvalsExpire > Date(), photo.utf8.count <= 43700 else { return nil }
+        let digest = SHA256.hash(data: Data((owner + ":" + photo).utf8)).map { String(format: "%02x", $0) }.joined()
+        return approvals.contains(digest) ? photo : nil
+    }
+
+    var hasUnapprovedAvatar: Bool {
+        avatar != nil && approvedAvatar(avatar, owner: peerID) == nil
+    }
+
+    private func refreshApprovals() async {
+        let request = URLRequest(url: Self.reviewURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
+        let previous = approvals
+        if let (data, response) = try? await session.data(for: request),
+           (response as? HTTPURLResponse)?.statusCode == 200,
+           let keys = try? decoder.decode([String].self, from: data) {
+            approvalsExpire = Date().addingTimeInterval(45)
+            approvals = Set(keys)
+        } else {
+            approvals = []
+        }
+        if previous != approvals {
+            rebuildListeners()
+            announce()
+        }
+    }
+
+    private func requestReview(_ photo: String) async throws {
+        guard let identity, rulesAccepted else { throw URLError(.userAuthenticationRequired) }
+        struct Submission: Encodable { let avatar: String; let time: Int64 }
+        struct Receipt: Decodable { let ok: Bool }
+        let body = Submission(avatar: photo, time: Int64(Date().timeIntervalSince1970 * 1000) + clockOffsetMs)
+        let text = String(decoding: try encoder.encode(body), as: UTF8.self)
+        let sig = try identity.signature(for: Data(("auru-avatar-v2:" + text).utf8))
+        let envelope = CandyEnvelope(body: text, sig: sig.base64EncodedString(),
+            pub: CandyCodec.publicKeyProtobuf(identity.publicKey).base64EncodedString())
+        var request = URLRequest(url: Self.reviewURL, timeoutInterval: 12)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try encoder.encode(envelope)
+        let (data, response) = try await session.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200,
+              try decoder.decode(Receipt.self, from: data).ok else { throw URLError(.badServerResponse) }
+    }
+
+    func updateProfile(name: String, image: UIImage?, removeAvatar: Bool) async -> Bool {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, trimmed.count <= 40 else {
             errorMessage = L10n.text("pz.err.nicknameLength")
@@ -853,7 +908,14 @@ final class CandyPlazaService: ObservableObject {
                 errorMessage = L10n.text("pz.err.avatarSize")
                 return false
             }
-            avatar = data.base64EncodedString()
+            let photo = data.base64EncodedString()
+            do {
+                try await requestReview(photo)
+                avatar = photo
+            } catch {
+                errorMessage = L10n.text("pz.reviewFailed")
+                return false
+            }
         } else if removeAvatar { avatar = nil }
         nickname = trimmed
         userDefaults.set(nickname, forKey: "candy_nickname")
@@ -871,15 +933,17 @@ final class CandyPlazaService: ObservableObject {
     /// Signs and sends the plaza announcement (heartbeat every 30 s). Opt-out sends a signed "bye".
     private func announce() {
         guard connectionState == .connected, let identity, let node else { return }
-        let visible = sharesListening && listeningTrack != nil
+        let visible = rulesAccepted && sharesListening && listeningTrack.map {
+            CandyModeration.isNameAllowed($0.title) && CandyModeration.isNameAllowed($0.artist)
+        } == true
         guard visible || announcedPresence else { return }
         let via = (node.addrs ?? []).prefix(8).map { $0.contains("/p2p/") ? $0 : "\($0)/p2p/\(node.peerId)" }
         let now = Int64(Date().timeIntervalSince1970 * 1000) + clockOffsetMs
         lastSeq = max(now, lastSeq + 1)
         // City from the phone itself when allowed; otherwise the node's IP lookup.
         let place = cityLocator.place
-        var body = CandyPlazaBody(peerId: peerID, name: nickname, avatar: avatar, region: place?.region ?? region,
-            geo: visible ? (place?.geo ?? geo) : nil, client: "ios", via: Array(via), files: [], seq: lastSeq)
+        var body = CandyPlazaBody(peerId: peerID, name: nickname, avatar: approvedAvatar(avatar, owner: peerID), region: place?.region ?? region,
+            geo: visible ? (place?.geo ?? geo) : nil, client: "ios-v2", via: Array(via), files: [], seq: lastSeq)
         if visible, let track = listeningTrack {
             body.listening = CandyAnnouncedListening(title: String(track.title.prefix(300)),
                 artist: String(track.artist.prefix(300)), isPlaying: listeningIsPlaying)

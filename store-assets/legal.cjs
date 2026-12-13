@@ -1,6 +1,4 @@
-// Builds output/legal/privacy.html and terms.html from the texts the app shows in Settings
-// (L10n "privacyBody" / "termsBody" in AURU MUSIC/Services/Localization.swift), so the hosted
-// pages and the in-app text never drift apart.  Usage: node legal.cjs
+// npm run legal generates three multilingual pages for static hosting.
 const fs = require('fs');
 const path = require('path');
 
@@ -10,22 +8,6 @@ const LANGS = ['zh', 'en', 'ar'];
 const LANG_ATTR = { zh: 'zh-Hans', en: 'en', ar: 'ar' };
 const LANG_LABEL = { zh: '中文', en: 'English', ar: 'العربية' };
 const EMAIL = 'jenyhssy@gmail.com';
-
-const DOCS = {
-  privacy: {
-    key: 'privacyBody',
-    file: 'privacy.html',
-    other: 'terms',
-    linkWords: null,
-  },
-  terms: {
-    key: 'termsBody',
-    file: 'terms.html',
-    other: 'privacy',
-    // The first mention of the privacy policy in the terms links to it.
-    linkWords: { zh: '隐私政策', en: 'Privacy Policy', ar: 'سياسة الخصوصية' },
-  },
-};
 
 const swift = fs.readFileSync(SOURCE, 'utf8');
 
@@ -42,12 +24,23 @@ function texts(key) {
   return Object.fromEntries(LANGS.map((lang, i) => [lang, parts[i]]));
 }
 
+const DOCS = {
+  privacy: { file: 'privacy.html', content: texts('privacyBody') },
+  terms: {
+    file: 'terms.html',
+    content: texts('termsBody'),
+    linkWords: { zh: '隐私政策', en: 'Privacy Policy', ar: 'سياسة الخصوصية' },
+  },
+  rules: { file: 'rules.html', content: texts('rules.body') },
+  support: { file: 'support.html', content: require('./src/support.cjs') },
+};
+
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 function inline(text, lang, doc) {
   let html = esc(text).replace(EMAIL, `<a href="mailto:${EMAIL}">${EMAIL}</a>`);
   if (doc.linkWords && !doc.linked[lang] && html.includes(doc.linkWords[lang])) {
-    html = html.replace(doc.linkWords[lang], `<a href="${DOCS[doc.other].file}#${lang}">${doc.linkWords[lang]}</a>`);
+    html = html.replace(doc.linkWords[lang], `<a href="${DOCS.privacy.file}#${lang}">${doc.linkWords[lang]}</a>`);
     doc.linked[lang] = true;
   }
   return html;
@@ -84,19 +77,23 @@ function render(text, lang, doc) {
 
 function page(name) {
   const doc = { ...DOCS[name], linked: {} };
-  const other = texts(DOCS[doc.other].key);
+  const others = Object.keys(DOCS).filter((key) => key !== name);
   const sections = LANGS.map((lang) => {
-    const { title, effective, body } = render(texts(doc.key)[lang], lang, doc);
-    const otherTitle = other[lang].split('\n')[0].trim();
+    const { title, effective, body } = render(doc.content[lang], lang, doc);
+    const links = others.map((key) => {
+      const { file, content } = DOCS[key];
+      const label = content[lang].split('\n')[0].trim();
+      return `<a href="${file}#${lang}">${esc(label)}</a>`;
+    });
     return { lang, title, html: `
   <article id="${lang}" lang="${LANG_ATTR[lang]}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}" data-title="${esc(title)}">
     <header>
-      <h1>${esc(title)}</h1>
-      <p class="meta">${esc(effective)}</p>
+      <h1>${esc(title)}</h1>${effective ? `
+      <p class="meta">${esc(effective)}</p>` : ''}
     </header>
 ${body.replace(/^/gm, '    ')}
     <footer>
-      <a href="${DOCS[doc.other].file}#${lang}">${esc(otherTitle)}</a>
+      ${links.join(' <span>·</span> ')}
       <span>·</span>
       <a href="mailto:${EMAIL}">${EMAIL}</a>
     </footer>
@@ -123,6 +120,7 @@ ${body.replace(/^/gm, '    ')}
   .bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px;
     padding: 12px max(20px, calc(50% - 360px)); background: color-mix(in srgb, var(--bg) 86%, transparent);
     backdrop-filter: saturate(1.6) blur(14px); -webkit-backdrop-filter: saturate(1.6) blur(14px); border-bottom: 1px solid var(--line); }
+  @media (max-width: 420px) { .bar { flex-direction: column; gap: 4px; } }
   .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .02em; }
   .brand img { width: 28px; height: 28px; border-radius: 7px; }
   nav { display: flex; gap: 4px; }
@@ -138,7 +136,8 @@ ${body.replace(/^/gm, '    ')}
   h2 { font-size: 18px; margin: 32px 0 8px; }
   p, li { margin: 0 0 12px; }
   ul { padding-inline-start: 22px; margin: 0 0 12px; }
-  a { color: var(--accent); }
+  a { color: var(--accent); overflow-wrap: anywhere; }
+  a[href^="mailto:"] { direction: ltr; unicode-bidi: isolate; }
   footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; display: flex; flex-wrap: wrap; gap: 8px; }
   [dir="rtl"] { font-size: 17px; }
 </style>

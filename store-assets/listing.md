@@ -1,13 +1,13 @@
 # AURU MUSIC — App Store 上架文案
 
 > 发行范围为 App Store Connect 中除中国大陆外的所有可选地区，保留香港、澳门和台湾。提交前核对实际勾选结果。
-> Bundle ID `com.jiabin.aurumusic` · 版本 1.0.8 (8) · 仅 iPhone · iOS 16+
+> Bundle ID `com.jiabin.aurumusic` · 版本 1.0.8 (2) · 仅 iPhone · iOS 16+
 > 截图见 `output/`（由 `npm run render` 生成），字符上限按 App Store Connect 规则核对过。
 > 截图在 `output/promo/`（7 张，英文，1290×2796）。`output/creative/` 是两种真机效果图（产品页、搜索结果），各有 5244×2950、3840×2560、1920×1280 三个尺寸。上传后用 App Store Connect 的 Preview 工具检查 iPhone、iPad 和深色模式下的裁切效果。
 
 ---
 
-## 一、简体中文（主语言）
+## 一、简体中文
 
 | 字段 | 内容 | 上限 |
 |---|---|---|
@@ -80,7 +80,7 @@ AURU MUSIC 首个版本上线：
 
 ---
 
-## 二、English (U.S.)
+## 二、English (U.S.) 主语言
 
 | Field | Content | Limit |
 |---|---|---|
@@ -181,9 +181,9 @@ Candy Plaza (second tab) shows people listening right now on a globe. Before any
 - Block: tap "…" → Block. The person and their songs disappear immediately; Settings → Plaza → Blocked People lists and unblocks them.
 - Nicknames are filtered for objectionable words on the device and on the server.
 - Contact: Settings → Email Feedback.
-Sharing is off by default. Enable it in the rules sheet or Settings → Plaza to display a nickname, avatar, city, title, artist and playback status. The iOS app cannot send, download or stream songs through Plaza.
+Sharing is off by default. A new profile photo is sent for private human review only when the user chooses Save & Submit. Only approved photos appear publicly. Enable it in the rules sheet or Settings → Plaza to display a nickname, avatar, city, title, artist and playback status. The iOS app cannot send, download or stream songs through Plaza.
 
-Music recognition (Library → Recognize Music) uses Apple ShazamKit and starts only after the user taps Start Listening. The app does not save the recording or send it to another recognition service.
+Music recognition (Library → Recognize Music) uses Apple ShazamKit and starts only after the user taps Start Listening. The app does not save the recording or send it to another recognition service. Artwork is shown only with a corresponding Apple Music link.
 ```
 
 ---
@@ -195,12 +195,20 @@ Music recognition (Library → Recognize Music) uses Apple ShazamKit and starts 
 | 数据类型 | 内容 | 用途 |
 |---|---|---|
 | 位置 → 大致位置 | 城市级位置（开启广场分享时） | App 功能 |
-| 用户内容 → 照片或视频 | 广场头像 | App 功能 |
+| 用户内容 → 照片或视频 | 广场头像及送审缩略图 | App 功能 |
+| 使用数据 → 产品交互 | 听歌状态、曲名及艺人 | App 功能 |
 | 用户内容 → 音频数据 | 听歌识曲：ShazamKit 使用声音特征进行比对，应用不保存录音。按实际留存情况核实是否需要披露 | App 功能 |
 | 用户内容 → 其他用户内容 | 昵称、正在听的歌名与艺人、举报内容 | App 功能 |
 | 标识符 → 用户 ID | 广场匿名身份（设备生成的公钥 / peer ID） | App 功能 |
 
-隐私政策网址：App Store Connect 要求一个公开网址。Web 项目的 `npm run build` 会将 `output/legal/` 复制到 `web/dist/legal/`。部署后确认以下网址打开的是隐私政策而非广场首页，再填入后台： `https://music.webtrc.eu.cc/legal/privacy.html`。各语言填对应锚点：简体中文 `…/privacy.html#zh`，英文 `#en`，阿拉伯文 `#ar`。服务条款不是必填项：可以在描述末尾附上 `terms.html` 的链接，或把正文粘贴到 App Store Connect「许可协议」里的自定 EULA（那里只能填文本，不能填网址）；不填的话默认使用 Apple 的标准 EULA。改了 App 内文本后运行 `npm run legal` 重新生成。
+在仓库根目录运行 `npm --prefix store-assets run legal`，将 `store-assets/output/legal/` 中的四个 HTML 文件和 `icon.png` 一起上传到以下域名根目录。确认各网址显示对应页面后再更新 App Store Connect。
+
+- 隐私政策 `https://legal.webtrc.eu.cc/privacy.html`
+- 技术支持 `https://legal.webtrc.eu.cc/support.html`
+- 社区规则 `https://legal.webtrc.eu.cc/rules.html`
+- 服务条款 `https://legal.webtrc.eu.cc/terms.html`
+
+页面默认跟随浏览器语言，也可以在网址末尾添加 `#zh`、`#en` 或 `#ar`。隐私政策和服务条款取自 `Localization.swift`，技术支持取自 `store-assets/src/support.cjs`。修改后请重新生成。
 
 ---
 

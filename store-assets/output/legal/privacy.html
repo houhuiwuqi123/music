@@ -17,6 +17,7 @@
   .bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px;
     padding: 12px max(20px, calc(50% - 360px)); background: color-mix(in srgb, var(--bg) 86%, transparent);
     backdrop-filter: saturate(1.6) blur(14px); -webkit-backdrop-filter: saturate(1.6) blur(14px); border-bottom: 1px solid var(--line); }
+  @media (max-width: 420px) { .bar { flex-direction: column; gap: 4px; } }
   .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .02em; }
   .brand img { width: 28px; height: 28px; border-radius: 7px; }
   nav { display: flex; gap: 4px; }
@@ -32,7 +33,8 @@
   h2 { font-size: 18px; margin: 32px 0 8px; }
   p, li { margin: 0 0 12px; }
   ul { padding-inline-start: 22px; margin: 0 0 12px; }
-  a { color: var(--accent); }
+  a { color: var(--accent); overflow-wrap: anywhere; }
+  a[href^="mailto:"] { direction: ltr; unicode-bidi: isolate; }
   footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; display: flex; flex-wrap: wrap; gap: 8px; }
   [dir="rtl"] { font-size: 17px; }
 </style>
@@ -50,15 +52,18 @@
   <article id="zh" lang="zh-Hans" dir="ltr" data-title="AURU MUSIC 隐私政策">
     <header>
       <h1>AURU MUSIC 隐私政策</h1>
-      <p class="meta">生效日期：2026年11月30日</p>
+      <p class="meta">生效日期：2026年12月14日</p>
     </header>
     <p>AURU MUSIC（“本应用”）不需要注册账号，不含广告，不使用任何分析或追踪 SDK，不会出售你的数据。本政策说明本应用在什么情况下会处理哪些信息。</p>
     <h2>1. 本地媒体与资料库</h2>
     <p>你导入的歌曲、视频、歌词、封面，以及歌单、播放次数、最近播放和设置，都只保存在你的设备上，不会上传到开发者或任何第三方服务器。</p>
     <h2>2. Candy 广场（可选）</h2>
-    <p>只有在你同意社区规则并打开“公开正在听”后，本应用才会向广场发布以下信息：你的昵称、头像（如已设置）、正在播放的歌名、艺人和播放状态、城市级大致位置。广场使用设备上随机生成的匿名身份（加密公钥），不与你的姓名、手机号或 Apple ID 关联。</p>
+    <p>只有在你同意社区规则并打开“公开正在听”后，本应用才会向广场发布以下信息：你的昵称、已审核通过的头像、正在播放的歌名、艺人和播放状态、城市级大致位置。广场使用设备上随机生成的匿名身份（加密公钥），不与你的姓名、手机号或 Apple ID 关联。</p>
     <ul>
     <li>这些信息由开发者运营的节点服务器转发给其他在线用户。节点只在内存中保存在线状态，你离线后几分钟内删除，不保存歌曲文件。</li>
+    <li>点击“保存并送审”会单独发送 96×96 的头像缩略图、广场身份、时间及签名，即使没有开启分享。待审图片仅供人工审核，审核处理后删除，运行中的服务定期清理超过 7 天的待审图片。获批后节点向客户端提供与广场身份和图片绑定的校验摘要，用于验证头像。移除头像会停止展示，申请删除待审副本或审核摘要请联系下方邮箱。</li>
+    </ul>
+    <ul>
     <li>iOS 广场不发送或接收歌曲文件。</li>
     <li>关闭开关后，本应用立即停止公开和分享，并通知节点将你移出广场。</li>
     </ul>
@@ -81,7 +86,7 @@
     <h2>11. 政策更新</h2>
     <p>本政策如有变化，新版本会随应用更新并在设置中显示。</p>
     <footer>
-      <a href="terms.html#zh">AURU MUSIC 服务条款</a>
+      <a href="terms.html#zh">AURU MUSIC 服务条款</a> <span>·</span> <a href="rules.html#zh">AURU MUSIC 社区规则</a> <span>·</span> <a href="support.html#zh">AURU MUSIC 技术支持</a>
       <span>·</span>
       <a href="mailto:jenyhssy@gmail.com">jenyhssy@gmail.com</a>
     </footer>
@@ -90,15 +95,18 @@
   <article id="en" lang="en" dir="ltr" data-title="AURU MUSIC Privacy Policy">
     <header>
       <h1>AURU MUSIC Privacy Policy</h1>
-      <p class="meta">Effective: November 30, 2026</p>
+      <p class="meta">Effective: December 14, 2026</p>
     </header>
     <p>AURU MUSIC (“the app”) needs no account, shows no ads, uses no analytics or tracking SDKs and never sells your data. This policy explains what the app handles and when.</p>
     <h2>1. Local Media and Library</h2>
     <p>The songs, videos, lyrics and artwork you import, and your playlists, play counts, recently played list and settings, stay on your device. They are not uploaded to the developer or any third party.</p>
     <h2>2. Candy Plaza (optional)</h2>
-    <p>Only after you agree to the community rules and turn on “Show what I’m playing” does the app publish to the Plaza: your nickname, your avatar (if set), the title, artist and playback state of the song you’re playing and your approximate city. The Plaza uses a random anonymous identity created on your device (a cryptographic public key); it is not linked to your name, phone number or Apple ID.</p>
+    <p>Only after you agree to the community rules and turn on “Show what I’m playing” does the app publish to the Plaza: your nickname, your approved avatar, the title, artist and playback state of the song you’re playing and your approximate city. The Plaza uses a random anonymous identity created on your device (a cryptographic public key); it is not linked to your name, phone number or Apple ID.</p>
     <ul>
     <li>The developer’s node servers relay this information to other people online. Nodes keep online status in memory only, delete it a few minutes after you go offline, and never store song files.</li>
+    <li>Save &amp; Submit separately sends a 96×96 thumbnail, Plaza ID, timestamp and signature even if sharing is off. Pending images are private to human reviewers and deleted after review. The running service periodically clears pending images older than seven days. Nodes provide clients with approved digests tied to the image and Plaza ID for verification. Removing a photo stops its display. Contact us below to erase a pending copy or approval digest.</li>
+    </ul>
+    <ul>
     <li>The iOS Plaza does not send or receive song files.</li>
     <li>Turning the switch off stops publishing and sharing immediately and tells the nodes to remove you from the Plaza.</li>
     </ul>
@@ -121,7 +129,7 @@
     <h2>11. Changes</h2>
     <p>If this policy changes, the new version ships with an app update and appears in Settings.</p>
     <footer>
-      <a href="terms.html#en">AURU MUSIC Terms of Service</a>
+      <a href="terms.html#en">AURU MUSIC Terms of Service</a> <span>·</span> <a href="rules.html#en">AURU MUSIC Community Rules</a> <span>·</span> <a href="support.html#en">AURU MUSIC Support</a>
       <span>·</span>
       <a href="mailto:jenyhssy@gmail.com">jenyhssy@gmail.com</a>
     </footer>
@@ -130,15 +138,18 @@
   <article id="ar" lang="ar" dir="rtl" data-title="سياسة خصوصية AURU MUSIC">
     <header>
       <h1>سياسة خصوصية AURU MUSIC</h1>
-      <p class="meta">تاريخ السريان: 30 نوفمبر 2026</p>
+      <p class="meta">تاريخ السريان: 14 ديسمبر 2026</p>
     </header>
     <p>لا يحتاج AURU MUSIC («التطبيق») إلى حساب، ولا يعرض إعلانات، ولا يستخدم أي أدوات تحليل أو تتبّع، ولا يبيع بياناتك أبدًا. توضّح هذه السياسة ما يعالجه التطبيق ومتى.</p>
     <h2>1. الوسائط المحلية والمكتبة</h2>
     <p>تبقى الأغاني والفيديوهات والكلمات والأغلفة التي تستوردها، وكذلك قوائم التشغيل وعدد مرات التشغيل وقائمة المُشغَّلة مؤخرًا والإعدادات، على جهازك فقط، ولا تُرفع إلى المطوّر أو أي جهة خارجية.</p>
     <h2>2. ساحة Candy (اختيارية)</h2>
-    <p>لا ينشر التطبيق في الساحة إلا بعد موافقتك على قواعد المجتمع وتفعيل «إظهار ما أستمع إليه»، وينشر حينها: اسمك المستعار، وصورتك الرمزية (إن وُجدت)، وعنوان الأغنية التي تستمع إليها وفنانها وحالة التشغيل، ومدينتك التقريبية. تستخدم الساحة هوية مجهولة عشوائية تُنشأ على جهازك (مفتاح تشفير عام) ولا ترتبط باسمك أو رقم هاتفك أو Apple ID.</p>
+    <p>لا ينشر التطبيق في الساحة إلا بعد موافقتك على قواعد المجتمع وتفعيل «إظهار ما أستمع إليه»، وينشر حينها: اسمك المستعار، وصورتك الرمزية المعتمدة، وعنوان الأغنية التي تستمع إليها وفنانها وحالة التشغيل، ومدينتك التقريبية. تستخدم الساحة هوية مجهولة عشوائية تُنشأ على جهازك (مفتاح تشفير عام) ولا ترتبط باسمك أو رقم هاتفك أو Apple ID.</p>
     <ul>
     <li>تنقل خوادم المطوّر هذه المعلومات إلى المتصلين الآخرين. تحتفظ الخوادم بحالة الاتصال في الذاكرة فقط وتحذفها بعد دقائق من انقطاعك، ولا تخزّن ملفات الأغاني.</li>
+    <li>يرسل خيار الحفظ والإرسال بشكل منفصل صورة مصغّرة بحجم 96×96 ومعرّف الساحة والوقت والتوقيع حتى عند إيقاف المشاركة. الصور المعلّقة مخصّصة للمراجعين فقط وتُحذف بعد المراجعة. تحذف الخدمة أثناء تشغيلها دوريًا الصور المعلّقة لأكثر من سبعة أيام. توفّر العُقد للتطبيق بصمات الصور المعتمدة المرتبطة بمعرّف الساحة للتحقق منها. تؤدي إزالة الصورة إلى إيقاف عرضها. لحذف نسخة قيد المراجعة أو بصمة الموافقة تواصل معنا أدناه.</li>
+    </ul>
+    <ul>
     <li>لا ترسل الساحة في تطبيق iOS ملفات الأغاني ولا تستقبلها.</li>
     <li>إيقاف المفتاح يوقف النشر والمشاركة فورًا ويطلب من الخوادم إزالتك من الساحة.</li>
     </ul>
@@ -161,7 +172,7 @@
     <h2>11. التحديثات</h2>
     <p>إذا تغيّرت هذه السياسة، تصدر النسخة الجديدة مع تحديث للتطبيق وتظهر في الإعدادات.</p>
     <footer>
-      <a href="terms.html#ar">شروط خدمة AURU MUSIC</a>
+      <a href="terms.html#ar">شروط خدمة AURU MUSIC</a> <span>·</span> <a href="rules.html#ar">قواعد مجتمع AURU MUSIC</a> <span>·</span> <a href="support.html#ar">الدعم الفني لتطبيق AURU MUSIC</a>
       <span>·</span>
       <a href="mailto:jenyhssy@gmail.com">jenyhssy@gmail.com</a>
     </footer>

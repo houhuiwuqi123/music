@@ -72,34 +72,15 @@ func IsStale(err error) bool { return errors.Is(err, errStale) }
 
 // VerifyEnvelope checks the signature, the key-to-peer binding and the field limits.
 func VerifyEnvelope(env Envelope, now time.Time) (*PlazaBody, error) {
-	if len(env.Body) > 96<<10 {
-		return nil, errors.New("body too large")
-	}
-	rawPub, err := base64.StdEncoding.DecodeString(env.Pub)
+	id, err := signedPeer(env, SignaturePrefix)
 	if err != nil {
-		return nil, errors.New("invalid public key encoding")
-	}
-	pub, err := crypto.UnmarshalPublicKey(rawPub)
-	if err != nil {
-		return nil, errors.New("invalid public key")
-	}
-	if pub.Type() != crypto.Ed25519 {
-		return nil, errors.New("only Ed25519 keys are accepted")
-	}
-	sig, err := base64.StdEncoding.DecodeString(env.Sig)
-	if err != nil {
-		return nil, errors.New("invalid signature encoding")
-	}
-	ok, err := pub.Verify([]byte(SignaturePrefix+env.Body), sig)
-	if err != nil || !ok {
-		return nil, errors.New("bad signature")
+		return nil, err
 	}
 	var body PlazaBody
 	if err := json.Unmarshal([]byte(env.Body), &body); err != nil {
 		return nil, errors.New("invalid body")
 	}
-	id, err := peer.IDFromPublicKey(pub)
-	if err != nil || id.String() != body.PeerID {
+	if id != body.PeerID {
 		return nil, errors.New("peerId does not match key")
 	}
 	if err := body.validate(now); err != nil {
@@ -236,6 +217,9 @@ func (p *Plaza) Check(env Envelope, now time.Time) (*PlazaBody, error) {
 	mod := p.mod
 	p.mu.Unlock()
 	if mod.Blocked(body.PeerID, now) {
+		return nil, errBlocked
+	}
+	if body.Client == "ios-v2" && (len(body.Files) != 0 || (body.Avatar != "" && !mod.avatarApproved(body.PeerID, body.Avatar))) {
 		return nil, errBlocked
 	}
 	if !body.Bye && !mod.NameAllowed(body.Name) {
@@ -449,4 +433,31 @@ func (p *Plaza) TakeOverflow(ch chan PlazaEvent) bool {
 	dropped := p.overflow[ch]
 	delete(p.overflow, ch)
 	return dropped
+}
+
+func signedPeer(env Envelope, prefix string) (string, error) {
+	if len(env.Body) > 96<<10 {
+		return "", errors.New("body too large")
+	}
+	rawPub, err := base64.StdEncoding.DecodeString(env.Pub)
+	if err != nil {
+		return "", errors.New("invalid public key encoding")
+	}
+	pub, err := crypto.UnmarshalPublicKey(rawPub)
+	if err != nil {
+		return "", errors.New("invalid public key")
+	}
+	if pub.Type() != crypto.Ed25519 {
+		return "", errors.New("only Ed25519 keys are accepted")
+	}
+	sig, err := base64.StdEncoding.DecodeString(env.Sig)
+	if err != nil {
+		return "", errors.New("invalid signature encoding")
+	}
+	ok, err := pub.Verify([]byte(prefix+env.Body), sig)
+	if err != nil || !ok {
+		return "", errors.New("bad signature")
+	}
+	id, err := peer.IDFromPublicKey(pub)
+	return id.String(), err
 }

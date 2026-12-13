@@ -225,6 +225,10 @@ enum L10n {
         "pz.err.sendFailed": ("发送失败", "Send failed", "فشل الإرسال"),
         "pz.err.dhtTimeout": ("DHT 查询超时", "DHT lookup timed out", "انتهت مهلة البحث في DHT"),
         "pz.err.nicknameLength": ("昵称需为 1 至 40 个字符。", "Nicknames must be 1–40 characters.", "يجب أن يتكون الاسم المستعار من 1 إلى 40 حرفًا."),
+        "pz.submitAvatar": ("保存并送审", "Save & Submit", "حفظ وإرسال"),
+        "pz.reviewNotice": ("保存并送审会将头像缩略图和广场身份发给审核人员，即使分享已关闭。审核通过并开启分享后才会公开。", "Save & Submit sends your thumbnail and Plaza ID for human review even if sharing is off. Only approved photos are shown when sharing is on.", "يرسل الحفظ والإرسال صورة مصغّرة ومعرّف الساحة للمراجعة البشرية حتى عند إيقاف المشاركة. لا تظهر الصورة إلا بعد الموافقة وتفعيل المشاركة."),
+        "pz.notPublic": ("头像尚未获准公开或审核服务不可用。其他听众将看到昵称首字。", "This photo is not approved or review is unavailable. Others see your initial.", "لم تُعتمد الصورة أو خدمة المراجعة غير متاحة. يظهر للآخرين الحرف الأول من اسمك."),
+        "pz.reviewFailed": ("未能送审。请检查网络，或等上一张头像审核完成后再试。", "Could not submit. Check your connection or wait for your previous review to finish.", "تعذّر الإرسال. تحقّق من الاتصال أو انتظر انتهاء مراجعة الصورة السابقة."),
         "pz.err.avatarSize": ("头像无法压缩到支持的大小。", "The avatar couldn’t be made small enough.", "تعذّر تصغير الصورة الرمزية إلى الحجم المسموح."),
         "pz.err.autoShare": ("当前歌曲无法自动分享：%@", "The current song couldn’t be shared: %@", "تعذّرت مشاركة الأغنية الحالية: %@"),
         "pz.err.sign": ("无法签名广场信息：%@", "Couldn’t sign your Plaza update: %@", "تعذّر توقيع تحديثك في الساحة: %@"),
@@ -260,29 +264,47 @@ enum L10n {
         "rules.open": ("查看并同意", "Review and Agree", "المراجعة والموافقة"),
         "rules.body": (
             """
+            AURU MUSIC 社区规则
+
             AURU MUSIC 对令人反感的内容和滥用行为零容忍。使用 Candy 广场即表示你同意：
 
             • 不使用色情、暴力、仇恨、歧视、骚扰、诈骗或违法的昵称和头像。
             • 请尊重他人版权，使用你有权公开的头像和昵称。
             • 不冒充他人，不发布垃圾信息或广告。
 
+            你保留对自己内容的权利，并确认有权分享所提交的内容。送审时，你允许 AURU MUSIC 私下接收、保存和审核头像。开启分享时，你授予我们非独占、全球、免许可费的有限许可，仅为运行广场而临时存储、转发和展示昵称、获批头像、城市和听歌状态（含曲名、艺人）。关闭分享即撤回展示许可，节点缓存可能需要几分钟清除。此许可不涵盖歌曲文件。若法律或处理举报需要，我们可保留必要记录。
+
+            如发现侵权，请在听众菜单选择举报并选择“侵犯版权”，或发邮件至 jenyhssy@gmail.com，说明权利归属、相关内容、出现位置或时间及联系方式。我们会核实并移除侵权内容，必要时限制违规用户。
+
             你可以随时举报或拉黑任何用户：在用户旁点“…”。拉黑会立即为你隐藏此人；举报会发送给开发者，我们会在 24 小时内处理。被多名用户举报的资料会被自动隐藏，违反规则的用户会被永久移出广场，恕不另行通知。
             """,
             """
+            AURU MUSIC Community Rules
+
             AURU MUSIC has zero tolerance for objectionable content and abusive users. By using Candy Plaza you agree:
 
             • No sexual, violent, hateful, discriminatory, harassing, fraudulent or illegal nicknames or avatars.
             • Respect copyright and use only names and avatars you have permission to display.
             • Don’t impersonate others or post spam or ads.
 
+            You keep your rights and confirm you may share what you submit. Submitting a photo allows AURU MUSIC to receive, store and review it privately. Enabling sharing grants us a limited, nonexclusive, worldwide, royalty-free license to temporarily store, relay and display your nickname, approved avatar, city and listening activity (including song title and artist) solely to operate the Plaza. Turning sharing off revokes display permission. Node caches may take a few minutes to clear. This license excludes song files. We may retain necessary records for reports or legal obligations.
+
+            To report infringement, choose Copyright infringement in the listener report menu or email jenyhssy@gmail.com with your rights, the material, where or when it appeared and your contact details. We investigate, remove infringing content and restrict violators as appropriate.
+
             You can report or block anyone at any time with the “…” button next to them. Blocking hides that person for you immediately; reports go to the developer and are reviewed within 24 hours. Profiles reported by several people are hidden automatically, and people who break these rules are removed from the Plaza permanently without notice.
             """,
             """
+            قواعد مجتمع AURU MUSIC
+
             لا يتسامح AURU MUSIC مطلقًا مع المحتوى المسيء أو المستخدمين المسيئين. باستخدامك ساحة Candy فإنك توافق على:
 
             • عدم استخدام أسماء مستعارة أو صور رمزية جنسية أو عنيفة أو تحضّ على الكراهية أو التمييز أو التحرّش أو الاحتيال أو مخالفة للقانون.
             • احترم حقوق النشر واستخدم فقط الأسماء والصور التي يحق لك عرضها.
             • عدم انتحال شخصية الآخرين أو نشر رسائل مزعجة أو إعلانات.
+
+            تحتفظ بحقوقك وتؤكد أن لك الحق في مشاركة ما ترسله. عند إرسال الصورة تسمح لتطبيق AURU MUSIC باستلامها وحفظها ومراجعتها بشكل خاص. عند تفعيل المشاركة تمنحنا ترخيصًا محدودًا وغير حصري وعالميًا ودون رسوم لتخزين اسمك المستعار وصورتك المعتمدة ومدينتك وحالة الاستماع، بما فيها اسم الأغنية والفنان، مؤقتًا ونقلها وعرضها لتشغيل الساحة فقط. يُلغى إذن العرض عند إيقاف المشاركة وقد يستغرق مسح النسخ المؤقتة بضع دقائق. لا يشمل الترخيص ملفات الأغاني. قد نحتفظ بالسجلات اللازمة للبلاغات أو الالتزامات القانونية.
+
+            للإبلاغ عن انتهاك اختر انتهاك حقوق النشر في قائمة الإبلاغ عن المستمع أو راسل jenyhssy@gmail.com مع بيان حقوقك والمحتوى ومكان ظهوره أو وقته ومعلومات التواصل. نتحقق من البلاغ ونزيل المحتوى المخالف ونقيّد المخالفين عند الحاجة.
 
             يمكنك الإبلاغ عن أي شخص أو حظره في أي وقت عبر زر «…» بجانبه. الحظر يخفي الشخص عنك فورًا، والبلاغات تُرسل إلى المطوّر وتُراجع خلال 24 ساعة. تُخفى تلقائيًا الملفات التي أبلغ عنها عدة أشخاص، ويُزال مخالفو هذه القواعد من الساحة نهائيًا دون إشعار.
             """
@@ -296,7 +318,7 @@ enum L10n {
             """
             AURU MUSIC 隐私政策
 
-            生效日期：2026年11月30日
+            生效日期：2026年12月14日
 
             AURU MUSIC（“本应用”）不需要注册账号，不含广告，不使用任何分析或追踪 SDK，不会出售你的数据。本政策说明本应用在什么情况下会处理哪些信息。
 
@@ -304,8 +326,10 @@ enum L10n {
             你导入的歌曲、视频、歌词、封面，以及歌单、播放次数、最近播放和设置，都只保存在你的设备上，不会上传到开发者或任何第三方服务器。
 
             2. Candy 广场（可选）
-            只有在你同意社区规则并打开“公开正在听”后，本应用才会向广场发布以下信息：你的昵称、头像（如已设置）、正在播放的歌名、艺人和播放状态、城市级大致位置。广场使用设备上随机生成的匿名身份（加密公钥），不与你的姓名、手机号或 Apple ID 关联。
+            只有在你同意社区规则并打开“公开正在听”后，本应用才会向广场发布以下信息：你的昵称、已审核通过的头像、正在播放的歌名、艺人和播放状态、城市级大致位置。广场使用设备上随机生成的匿名身份（加密公钥），不与你的姓名、手机号或 Apple ID 关联。
             • 这些信息由开发者运营的节点服务器转发给其他在线用户。节点只在内存中保存在线状态，你离线后几分钟内删除，不保存歌曲文件。
+            • 点击“保存并送审”会单独发送 96×96 的头像缩略图、广场身份、时间及签名，即使没有开启分享。待审图片仅供人工审核，审核处理后删除，运行中的服务定期清理超过 7 天的待审图片。获批后节点向客户端提供与广场身份和图片绑定的校验摘要，用于验证头像。移除头像会停止展示，申请删除待审副本或审核摘要请联系下方邮箱。
+
             • iOS 广场不发送或接收歌曲文件。
             • 关闭开关后，本应用立即停止公开和分享，并通知节点将你移出广场。
 
@@ -339,7 +363,7 @@ enum L10n {
             """
             AURU MUSIC Privacy Policy
 
-            Effective: November 30, 2026
+            Effective: December 14, 2026
 
             AURU MUSIC (“the app”) needs no account, shows no ads, uses no analytics or tracking SDKs and never sells your data. This policy explains what the app handles and when.
 
@@ -347,8 +371,10 @@ enum L10n {
             The songs, videos, lyrics and artwork you import, and your playlists, play counts, recently played list and settings, stay on your device. They are not uploaded to the developer or any third party.
 
             2. Candy Plaza (optional)
-            Only after you agree to the community rules and turn on “Show what I’m playing” does the app publish to the Plaza: your nickname, your avatar (if set), the title, artist and playback state of the song you’re playing and your approximate city. The Plaza uses a random anonymous identity created on your device (a cryptographic public key); it is not linked to your name, phone number or Apple ID.
+            Only after you agree to the community rules and turn on “Show what I’m playing” does the app publish to the Plaza: your nickname, your approved avatar, the title, artist and playback state of the song you’re playing and your approximate city. The Plaza uses a random anonymous identity created on your device (a cryptographic public key); it is not linked to your name, phone number or Apple ID.
             • The developer’s node servers relay this information to other people online. Nodes keep online status in memory only, delete it a few minutes after you go offline, and never store song files.
+            • Save & Submit separately sends a 96×96 thumbnail, Plaza ID, timestamp and signature even if sharing is off. Pending images are private to human reviewers and deleted after review. The running service periodically clears pending images older than seven days. Nodes provide clients with approved digests tied to the image and Plaza ID for verification. Removing a photo stops its display. Contact us below to erase a pending copy or approval digest.
+
             • The iOS Plaza does not send or receive song files.
             • Turning the switch off stops publishing and sharing immediately and tells the nodes to remove you from the Plaza.
 
@@ -382,7 +408,7 @@ enum L10n {
             """
             سياسة خصوصية AURU MUSIC
 
-            تاريخ السريان: 30 نوفمبر 2026
+            تاريخ السريان: 14 ديسمبر 2026
 
             لا يحتاج AURU MUSIC («التطبيق») إلى حساب، ولا يعرض إعلانات، ولا يستخدم أي أدوات تحليل أو تتبّع، ولا يبيع بياناتك أبدًا. توضّح هذه السياسة ما يعالجه التطبيق ومتى.
 
@@ -390,8 +416,10 @@ enum L10n {
             تبقى الأغاني والفيديوهات والكلمات والأغلفة التي تستوردها، وكذلك قوائم التشغيل وعدد مرات التشغيل وقائمة المُشغَّلة مؤخرًا والإعدادات، على جهازك فقط، ولا تُرفع إلى المطوّر أو أي جهة خارجية.
 
             2. ساحة Candy (اختيارية)
-            لا ينشر التطبيق في الساحة إلا بعد موافقتك على قواعد المجتمع وتفعيل «إظهار ما أستمع إليه»، وينشر حينها: اسمك المستعار، وصورتك الرمزية (إن وُجدت)، وعنوان الأغنية التي تستمع إليها وفنانها وحالة التشغيل، ومدينتك التقريبية. تستخدم الساحة هوية مجهولة عشوائية تُنشأ على جهازك (مفتاح تشفير عام) ولا ترتبط باسمك أو رقم هاتفك أو Apple ID.
+            لا ينشر التطبيق في الساحة إلا بعد موافقتك على قواعد المجتمع وتفعيل «إظهار ما أستمع إليه»، وينشر حينها: اسمك المستعار، وصورتك الرمزية المعتمدة، وعنوان الأغنية التي تستمع إليها وفنانها وحالة التشغيل، ومدينتك التقريبية. تستخدم الساحة هوية مجهولة عشوائية تُنشأ على جهازك (مفتاح تشفير عام) ولا ترتبط باسمك أو رقم هاتفك أو Apple ID.
             • تنقل خوادم المطوّر هذه المعلومات إلى المتصلين الآخرين. تحتفظ الخوادم بحالة الاتصال في الذاكرة فقط وتحذفها بعد دقائق من انقطاعك، ولا تخزّن ملفات الأغاني.
+            • يرسل خيار الحفظ والإرسال بشكل منفصل صورة مصغّرة بحجم 96×96 ومعرّف الساحة والوقت والتوقيع حتى عند إيقاف المشاركة. الصور المعلّقة مخصّصة للمراجعين فقط وتُحذف بعد المراجعة. تحذف الخدمة أثناء تشغيلها دوريًا الصور المعلّقة لأكثر من سبعة أيام. توفّر العُقد للتطبيق بصمات الصور المعتمدة المرتبطة بمعرّف الساحة للتحقق منها. تؤدي إزالة الصورة إلى إيقاف عرضها. لحذف نسخة قيد المراجعة أو بصمة الموافقة تواصل معنا أدناه.
+
             • لا ترسل الساحة في تطبيق iOS ملفات الأغاني ولا تستقبلها.
             • إيقاف المفتاح يوقف النشر والمشاركة فورًا ويطلب من الخوادم إزالتك من الساحة.
 
@@ -427,7 +455,7 @@ enum L10n {
             """
             AURU MUSIC 服务条款
 
-            生效日期：2026年11月30日
+            生效日期：2026年12月14日
 
             1. 接受条款
             使用本应用即表示你同意本条款及隐私政策。如不同意，请停止使用本应用。
@@ -437,6 +465,10 @@ enum L10n {
 
             3. Candy 广场与社区规则
             Candy 广场是可选功能。使用广场前你需要同意社区规则。我们对令人反感的内容和滥用行为零容忍：禁止使用色情、暴力、仇恨、歧视、骚扰、诈骗或违法的昵称和头像，禁止冒充他人或发布垃圾信息。
+
+            你保留对自己内容的权利，并确认有权分享所提交的内容。送审时，你允许 AURU MUSIC 私下接收、保存和审核头像。开启分享时，你授予我们非独占、全球、免许可费的有限许可，仅为运行广场而临时存储、转发和展示昵称、获批头像、城市和听歌状态（含曲名、艺人）。关闭分享即撤回展示许可，节点缓存可能需要几分钟清除。此许可不涵盖歌曲文件。若法律或处理举报需要，我们可保留必要记录。
+
+            如发现侵权，请在听众菜单选择举报并选择“侵犯版权”，或发邮件至 jenyhssy@gmail.com，说明权利归属、相关内容、出现位置或时间及联系方式。我们会核实并移除侵权内容，必要时限制违规用户。
 
             4. 举报、拉黑与处理
             你可以随时举报或拉黑其他用户。我们会在 24 小时内处理举报，对违规内容予以隐藏，并将违规用户永久移出广场。被多名用户举报的资料会被自动隐藏。我们可以在不另行通知的情况下限制或终止任何用户使用广场。
@@ -456,7 +488,7 @@ enum L10n {
             """
             AURU MUSIC Terms of Service
 
-            Effective: November 30, 2026
+            Effective: December 14, 2026
 
             1. Acceptance
             By using this app you agree to these terms and the Privacy Policy. If you disagree, stop using the app.
@@ -466,6 +498,10 @@ enum L10n {
 
             3. Candy Plaza and Community Rules
             Candy Plaza is optional and requires agreeing to the community rules first. There is zero tolerance for objectionable content and abusive users: no sexual, violent, hateful, discriminatory, harassing, fraudulent or illegal nicknames or avatars, no impersonation or spam.
+
+            You keep your rights and confirm you may share what you submit. Submitting a photo allows AURU MUSIC to receive, store and review it privately. Enabling sharing grants us a limited, nonexclusive, worldwide, royalty-free license to temporarily store, relay and display your nickname, approved avatar, city and listening activity (including song title and artist) solely to operate the Plaza. Turning sharing off revokes display permission. Node caches may take a few minutes to clear. This license excludes song files. We may retain necessary records for reports or legal obligations.
+
+            To report infringement, choose Copyright infringement in the listener report menu or email jenyhssy@gmail.com with your rights, the material, where or when it appeared and your contact details. We investigate, remove infringing content and restrict violators as appropriate.
 
             4. Reports, Blocking and Enforcement
             You can report or block other people at any time. Reports are reviewed within 24 hours; offending content is hidden and offending users are removed from the Plaza permanently. Profiles reported by several people are hidden automatically. We may limit or end anyone’s access to the Plaza without notice.
@@ -485,7 +521,7 @@ enum L10n {
             """
             شروط خدمة AURU MUSIC
 
-            تاريخ السريان: 30 نوفمبر 2026
+            تاريخ السريان: 14 ديسمبر 2026
 
             1. القبول
             باستخدامك هذا التطبيق فإنك توافق على هذه الشروط وعلى سياسة الخصوصية. إذا لم توافق، فتوقف عن استخدامه.
@@ -495,6 +531,10 @@ enum L10n {
 
             3. ساحة Candy وقواعد المجتمع
             ساحة Candy اختيارية وتتطلب الموافقة على قواعد المجتمع أولًا. لا تسامح مطلقًا مع المحتوى المسيء والمستخدمين المسيئين: يُمنع استخدام أسماء مستعارة أو صور رمزية جنسية أو عنيفة أو تحضّ على الكراهية أو التمييز أو التحرّش أو الاحتيال أو مخالفة للقانون، ويُمنع انتحال الشخصية والرسائل المزعجة.
+
+            تحتفظ بحقوقك وتؤكد أن لك الحق في مشاركة ما ترسله. عند إرسال الصورة تسمح لتطبيق AURU MUSIC باستلامها وحفظها ومراجعتها بشكل خاص. عند تفعيل المشاركة تمنحنا ترخيصًا محدودًا وغير حصري وعالميًا ودون رسوم لتخزين اسمك المستعار وصورتك المعتمدة ومدينتك وحالة الاستماع، بما فيها اسم الأغنية والفنان، مؤقتًا ونقلها وعرضها لتشغيل الساحة فقط. يُلغى إذن العرض عند إيقاف المشاركة وقد يستغرق مسح النسخ المؤقتة بضع دقائق. لا يشمل الترخيص ملفات الأغاني. قد نحتفظ بالسجلات اللازمة للبلاغات أو الالتزامات القانونية.
+
+            للإبلاغ عن انتهاك اختر انتهاك حقوق النشر في قائمة الإبلاغ عن المستمع أو راسل jenyhssy@gmail.com مع بيان حقوقك والمحتوى ومكان ظهوره أو وقته ومعلومات التواصل. نتحقق من البلاغ ونزيل المحتوى المخالف ونقيّد المخالفين عند الحاجة.
 
             4. البلاغات والحظر والتنفيذ
             يمكنك الإبلاغ عن الآخرين أو حظرهم في أي وقت. تُراجع البلاغات خلال 24 ساعة؛ ويُخفى المحتوى المخالف ويُزال المخالفون من الساحة نهائيًا. تُخفى تلقائيًا الملفات التي أبلغ عنها عدة أشخاص. يحق لنا تقييد وصول أي شخص إلى الساحة أو إنهاؤه دون إشعار.
