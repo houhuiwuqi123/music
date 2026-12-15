@@ -4,6 +4,19 @@
 
 完整模板见 `backend/deploy/nginx.conf`，下面逐项说明。
 
+## 更新社区规则和头像审核
+
+在服务器的 `codex/app-store` 分支拉取更新后运行 `sudo bash deploy.sh install`。已有服务会重启，新安装需另执行 `sudo bash deploy.sh start`。保留原来的节点身份和审核数据目录。用 `bash deploy.sh check` 核对本机接口和文档。仅拉取 Git 提交不会替换正在运行的服务。
+
+默认将 `store-assets/output/legal` 的四个 HTML 文件和图标同步到 `$APP_DIR/web/dist/legal`，即使服务器没有 Node.js 也会执行。将 **legal.webtrc.eu.cc** 的站点根目录指向这个子目录，避免将整个仓库公开。如果已有独立站点目录，用 `sudo LEGAL_ROOT=/实际站点绝对路径 bash deploy.sh install` 同步到两个目录。只更新独立站点可用 `sudo LEGAL_ROOT=/实际站点绝对路径 bash deploy.sh legal`，无需重启。独立目录自检时也传入同一 `LEGAL_ROOT`。
+
+部署后从公网核对，规则页应含三语社区规则，接口应返回已批准摘要的 JSON 数组（允许为空）。若本机通过但公网仍为 404，检查两个域名的站点根目录、下方的 API 反代和 CDN 缓存。
+
+```sh
+curl -fsS https://legal.webtrc.eu.cc/rules.html | grep -i 'Community Rules'
+curl -fsS https://music.webtrc.eu.cc/api/avatars
+```
+
 ## 端口一览
 
 | 对外路径（443） | 转发到 | 用途 |

@@ -170,10 +170,12 @@ func routes(n *node.Node, ice func(string) []node.ICEServer, region func(*http.R
 	return mux
 }
 
-// withReports adds POST /api/report: a plaza user's signed report about another user.
+// withReports adds signed reports and avatar moderation ahead of the web fallback.
 func withReports(next http.Handler, mod *node.Moderation) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/avatars", func(w http.ResponseWriter, r *http.Request) {
+		// An edge cache must not keep serving a revoked approval.
+		w.Header().Set("Cache-Control", "no-store")
 		writeJSON(w, mod.ApprovedAvatars())
 	})
 	mux.HandleFunc("POST /api/avatars", func(w http.ResponseWriter, r *http.Request) {

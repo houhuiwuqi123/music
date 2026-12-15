@@ -26,6 +26,24 @@ import (
 	"webtrc-signaling/internal/node"
 )
 
+func TestAvatarRoutes(t *testing.T) {
+	mod, err := node.NewModeration(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := withReports(http.NotFoundHandler(), mod)
+	get := httptest.NewRecorder()
+	handler.ServeHTTP(get, httptest.NewRequest(http.MethodGet, "/api/avatars", nil))
+	if get.Code != http.StatusOK || strings.TrimSpace(get.Body.String()) != "[]" || get.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("unexpected approval response: %d %v %s", get.Code, get.Header(), get.Body)
+	}
+	post := httptest.NewRecorder()
+	handler.ServeHTTP(post, httptest.NewRequest(http.MethodPost, "/api/avatars", strings.NewReader("{}")))
+	if post.Code != http.StatusBadRequest {
+		t.Fatalf("unsigned submission returned %d, want 400", post.Code)
+	}
+}
+
 func startNode(t *testing.T, bootstrap ...string) (*node.Node, *httptest.Server) {
 	t.Helper()
 	n, err := node.New(node.Config{Listen: []string{"/ip4/127.0.0.1/tcp/0"}, Bootstrap: bootstrap})

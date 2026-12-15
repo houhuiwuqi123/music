@@ -2,6 +2,7 @@
 # AURU 节点（Go）+ Candy 广场网页（Vue）：生产环境编译、安装、服务管理。
 #
 #   ./deploy.sh build [all|backend|web]   编译（默认 all）
+#   ./deploy.sh legal                     单独更新公开文档，独立站点可指定 LEGAL_ROOT
 #   ./deploy.sh install                   编译并安装：二进制、网页、systemd 服务；若服务在运行则重启
 #   ./deploy.sh start | stop | restart    控制 systemd 服务
 #   ./deploy.sh status                    服务状态 + 监听端口
@@ -256,6 +257,26 @@ check_geoip() {
   done
 }
 
+install_legal() (
+  set -eu
+  local src="$REPO_DIR/store-assets/output/legal" dest="$1" file tmp
+  local files=(privacy.html terms.html rules.html support.html icon.png)
+  [[ "$dest" = /* && "$dest" != / ]] || die "文档目录必须是独立的绝对路径"
+  for file in "${files[@]}"; do
+    [ -s "$src/$file" ] || die "缺少 $src/$file，请运行 npm --prefix store-assets run legal"
+  done
+  mkdir -p "$dest"
+  tmp="$(mktemp -d "$dest/.legal.XXXXXXXX")"
+  trap 'rm -f "$tmp"/*.html "$tmp/icon.png"; rmdir "$tmp"' EXIT
+  for file in "${files[@]}"; do
+    install -m 644 "$src/$file" "$tmp/$file"
+  done
+  for file in "${files[@]}"; do
+    mv -f "$tmp/$file" "$dest/$file"
+  done
+  info "公开文档已更新 → $dest"
+)
+
 cmd_install() {
   root install
   need systemctl "需要 systemd"
@@ -278,6 +299,12 @@ cmd_install() {
     fi
   else
     warn "web/dist 不存在，网页未更新"
+  fi
+
+  # 即使未安装 Node.js 或沿用旧网页，也要更新独立的审核文档。
+  install_legal "$APP_DIR/web/dist/legal"
+  if [ -n "${LEGAL_ROOT:-}" ] && [ "$LEGAL_ROOT" != "$APP_DIR/web/dist/legal" ]; then
+    install_legal "$LEGAL_ROOT"
   fi
 
   info "安装 systemd 服务 $UNIT_DST"
@@ -448,6 +475,17 @@ cmd_check() {
     warn "无法访问 http://$HTTP_ADDR/api/bootstrap"; fail=1
   fi
   if curl -fsS --max-time 5 "http://$HTTP_ADDR/api/ice" >/dev/null; then info "/api/ice 正常"; else warn "/api/ice 异常"; fail=1; fi
+  if body="$(curl -fsS --max-time 5 "http://$HTTP_ADDR/api/avatars")" && [[ "$body" == \[*\] ]]; then
+    info "/api/avatars 正常"
+  else
+    warn "/api/avatars 异常，请检查运行中的节点版本"; fail=1
+  fi
+  local file
+  for file in privacy.html terms.html rules.html support.html icon.png; do
+    if ! cmp -s "$REPO_DIR/store-assets/output/legal/$file" "${LEGAL_ROOT:-$APP_DIR/web/dist/legal}/$file"; then
+      warn "公开文档缺失或版本过旧：$file"; fail=1
+    fi
+  done
 
   for p in "$API_PORT:API + iOS 网关" "$LIBP2P_PORT:浏览器 libp2p" "443:nginx"; do
     if listening "${p%%:*}"; then info "端口 ${p%%:*}（${p#*:}）在监听"; else warn "端口 ${p%%:*}（${p#*:}）没有监听"; fail=1; fi
@@ -470,6 +508,7 @@ cmd_check() {
 
 case "${1:-}" in
   build) shift; cmd_build "$@" ;;
+  legal) install_legal "${LEGAL_ROOT:-$APP_DIR/web/dist/legal}" ;;
   install) cmd_install ;;
   start|stop|restart) cmd_service "$1" ;;
   status) cmd_status ;;
