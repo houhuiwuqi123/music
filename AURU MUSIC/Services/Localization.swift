@@ -259,7 +259,9 @@ enum L10n {
         "mod.noBlocked": ("你还没有拉黑任何人。", "You haven’t blocked anyone.", "لم تحظر أحدًا بعد."),
         "rules.title": ("广场社区规则", "Plaza Community Rules", "قواعد مجتمع الساحة"),
         "rules.link": ("社区规则", "Community Rules", "قواعد المجتمع"),
-        "rules.agree": ("同意并进入广场", "Agree and Enter", "أوافق وأدخل"),
+        "rules.agreeShare": ("同意并公开正在听", "Agree and Share What I’m Playing", "أوافق وأشارك ما أستمع إليه"),
+        "rules.agreeBrowse": ("同意并仅浏览", "Agree and Browse Without Sharing", "أوافق وأتصفح دون مشاركة"),
+        "rules.shareNotice": ("选择公开后，广场里的其他人可以看到你的昵称、已审核头像、所在城市、歌名、艺人和播放状态。此选择将持续生效，你可以随时在设置中关闭“公开正在听”。广场不会传输歌曲文件。", "Sharing turns on “Show what I’m playing”. Others in the Plaza can see your nickname, approved avatar, city, song title, artist and playback status. Sharing stays on until you turn it off in Settings. Song files are never shared.", "تؤدي المشاركة إلى تفعيل «إظهار ما أستمع إليه». يمكن للآخرين في الساحة رؤية اسمك المستعار وصورتك المعتمدة ومدينتك وعنوان الأغنية والفنان وحالة التشغيل. تستمر المشاركة حتى توقفها في الإعدادات. لا تتم مشاركة ملفات الأغاني."),
         "rules.gate": ("Candy 广场让你看到此刻和你一起听歌的人。进入前，请先阅读并同意社区规则。", "Candy Plaza shows who is listening with you right now. Please read and agree to the community rules first.", "تُظهر ساحة Candy من يستمع معك الآن. يُرجى قراءة قواعد المجتمع والموافقة عليها أولًا."),
         "rules.open": ("查看并同意", "Review and Agree", "المراجعة والموافقة"),
         "rules.body": (

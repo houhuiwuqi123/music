@@ -181,7 +181,7 @@ Candy Plaza (second tab) shows people listening right now on a globe. Before any
 - Block: tap "…" → Block. The person and their songs disappear immediately; Settings → Plaza → Blocked People lists and unblocks them.
 - Nicknames are filtered for objectionable words on the device and on the server.
 - Contact: Settings → Email Feedback.
-Sharing is off by default. A new profile photo is sent for private human review only when the user chooses Save & Submit. Only approved photos appear publicly. Enable it in the rules sheet or Settings → Plaza to display a nickname, avatar, city, title, artist and playback status. The iOS app cannot send, download or stream songs through Plaza.
+After reading the community rules, choose “Agree and Share What I’m Playing” to enter and share a nickname, approved avatar, city, title, artist and playback status. Choose “Agree and Browse Without Sharing” to enter without publishing. Change this preference in Settings → Plaza at any time. A new profile photo is sent for private human review only when the user chooses Save & Submit. The iOS app cannot send, download or stream songs through Plaza.
 
 Music recognition (Library → Recognize Music) uses Apple ShazamKit and starts only after the user taps Start Listening. The app does not save the recording or send it to another recognition service. Artwork is shown only with a corresponding Apple Music link.
 ```

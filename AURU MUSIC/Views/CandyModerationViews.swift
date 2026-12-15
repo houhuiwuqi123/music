@@ -37,12 +37,15 @@ struct CandyRulesGate: View {
     }
 }
 
-/// The community rules with the sharing switch; agreeing starts the Plaza.
+/// Both choices accept the rules. Only the explicit sharing action publishes listening activity.
 struct CandyRulesSheet: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var plaza: CandyPlazaService
     @Environment(\.dismiss) private var dismiss
-    @State private var shares = false
+    private func enter(sharing: Bool) {
+        plaza.acceptRules(sharesListening: sharing)
+        dismiss()
+    }
 
     var body: some View {
         NavigationStack {
@@ -51,30 +54,27 @@ struct CandyRulesSheet: View {
                     Text(settings.text("rules.body"))
                         .font(.body)
                         .fixedSize(horizontal: false, vertical: true)
-                    VStack(alignment: .leading, spacing: 8) {
-                        Toggle(settings.text("pz.shareToggle"), isOn: $shares).tint(.purple)
-                        Text(settings.text("pz.shareFooter")).font(.caption).foregroundStyle(.secondary)
+                    VStack(spacing: 12) {
+                        Text(settings.text("rules.shareNotice"))
+                            .font(.subheadline)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button { enter(sharing: true) } label: {
+                            Text(settings.text("rules.agreeShare"))
+                                .font(.headline)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.purple)
+                        Button { enter(sharing: false) } label: {
+                            Text(settings.text("rules.agreeBrowse"))
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .buttonStyle(.bordered)
                     }
                     .padding(16)
                     .glassCard(cornerRadius: 18)
                 }
                 .padding(20)
-            }
-            .safeAreaInset(edge: .bottom) {
-                Button {
-                    plaza.acceptRules(sharesListening: shares)
-                    dismiss()
-                } label: {
-                    Text(settings.text("rules.agree"))
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(.purple)
-                .padding(.horizontal, 20)
-                .padding(.vertical, 12)
-                .background(.ultraThinMaterial)
             }
             .background(DarkBackground())
             .navigationTitle(settings.text("rules.title"))
@@ -85,7 +85,6 @@ struct CandyRulesSheet: View {
                 }
             }
         }
-        .onAppear { shares = plaza.sharesListening }
     }
 }
 
