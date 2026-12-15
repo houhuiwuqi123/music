@@ -1,10 +1,9 @@
 # App Store assets
 
 - `listing.md` — store copy (name, subtitle, promo text, description, keywords, review notes, privacy labels), zh + en + ar.
-- `output/legal/` — `privacy.html`, `terms.html`, `rules.html`, `support.html` (+ `icon.png`): static Privacy Policy, Terms of Use, Community Rules and Support pages in
-  zh / en / ar, built from `src/support.cjs` and the in-app texts (`privacyBody` / `termsBody` / `rules.body` in `AURU MUSIC/Services/Localization.swift`).
-  Upload the folder to any static host; the language follows the browser, or force it with `#zh`, `#en`, `#ar`
-  (e.g. App Store Connect Chinese locale → `https://<host>/privacy.html#zh`).
+- `output/legal/` — `privacy.html`, `terms.html`, `rules.html`, `support.html` (+ `icon.png`): English-only static pages for privacy, terms, community rules and support.
+  The generator reads English text from `src/support.cjs` and `AURU MUSIC/Services/Localization.swift`.
+  It also copies these five files to `output/`. Upload only the contents of `output/legal/`.
 - `output/creative/` — two App Store previews on a real iPhone (layouts of Apple's App Store Connect
   prototypes), each in the three creative-asset sizes 5244×2950 (16:9), 3840×2560 and 1920×1280 (3:2):
   - `preview_product-page_<size>.png` — the AURU MUSIC product page opened in the App Store.
