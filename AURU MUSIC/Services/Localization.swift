@@ -156,7 +156,7 @@ enum L10n {
         "stopRecognizing": ("停止识别", "Stop Listening", "إيقاف الاستماع"),
         "noRecognition": ("暂未识别到歌曲，请重试", "No song identified yet. Try again.", "لم يتم التعرّف على أي أغنية بعد. حاول مرة أخرى."),
         "microphoneDenied": ("需要麦克风权限才能听歌识曲", "Microphone access is required to recognize music", "يلزم الوصول إلى الميكروفون للتعرّف على الموسيقى"),
-        "recognitionDevelopmentDisabled": ("听歌识曲暂时不可用。", "Music recognition is temporarily unavailable.", "التعرّف على الموسيقى غير متاح مؤقتًا."),
+        "recognitionResultUnavailable": ("暂时无法显示识曲结果，请稍后重试。", "This result is unavailable. Please try again later.", "نتيجة التعرّف غير متاحة حاليًا. حاول مرة أخرى لاحقًا."),
         "recognitionFailed": ("无法录制麦克风声音。", "Unable to record microphone audio.", "تعذّر تسجيل صوت الميكروفون."),
         "recognitionServiceDown": ("识曲服务暂时不可用，请稍后再试。", "The recognition service is unavailable. Try again later.", "خدمة التعرّف غير متاحة. حاول لاحقًا."),
         "openAppleMusic": ("在 Apple Music 中打开", "Open in Apple Music", "فتح في Apple Music"),

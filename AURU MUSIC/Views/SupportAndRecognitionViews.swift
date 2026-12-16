@@ -6,13 +6,30 @@ import SwiftUI
 /// ShazamKit must be enabled for the App ID (developer.apple.com → Identifiers → App Services).
 @MainActor
 final class SongRecognitionService: NSObject, ObservableObject {
-    enum State: Equatable { case idle, listening, found, failed(String), denied, unavailable }
+    struct Recognition: Equatable {
+        let title: String
+        let artist: String
+        let artworkURL: URL?
+        let appleMusicURL: URL
+
+        // Only expose ShazamKit metadata with the matching Apple Music destination.
+        init?(title: String?, artist: String?, artworkURL: URL?, appleMusicURL: URL?) {
+            guard let title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  let url = appleMusicURL, url.scheme?.lowercased() == "https",
+                  url.host?.lowercased() == "music.apple.com",
+                  url.user == nil, url.password == nil, url.port == nil || url.port == 443,
+                  url.pathComponents.contains(where: { $0 == "song" || $0 == "album" }),
+                  let id = UInt64(url.lastPathComponent), id > 0 else { return nil }
+            self.title = title
+            self.artist = artist ?? ""
+            self.artworkURL = artworkURL?.scheme?.lowercased() == "https" ? artworkURL : nil
+            self.appleMusicURL = url
+        }
+    }
+
+    enum State: Equatable { case idle, listening, found(Recognition), failed(String), denied, unavailable }
 
     @Published private(set) var state: State = .idle
-    @Published private(set) var title = ""
-    @Published private(set) var artist = ""
-    @Published private(set) var artworkURL: URL?
-    @Published private(set) var appleMusicURL: URL?
 
     private static let listenSeconds: UInt64 = 12
 
@@ -46,10 +63,6 @@ final class SongRecognitionService: NSObject, ObservableObject {
 
     private func start() {
         stop()
-        title = ""
-        artist = ""
-        artworkURL = nil
-        appleMusicURL = nil
         let attempt = generation
 
         do {
@@ -87,27 +100,14 @@ final class SongRecognitionService: NSObject, ObservableObject {
     // MARK: Results
 
     fileprivate func shazamFound(_ item: SHMatchedMediaItem?, attempt: Int) {
-        guard generation == attempt, state == .listening, let item, let title = item.title, !title.isEmpty else { return }
-        let link = item.appleMusicURL.flatMap { url -> URL? in
-            guard url.scheme?.lowercased() == "https", url.host?.lowercased() == "music.apple.com",
-                  url.user == nil, url.password == nil, url.path.count > 1 else { return nil }
-            return url
+        guard generation == attempt, state == .listening else { return }
+        stop()
+        guard let item, let result = Recognition(title: item.title, artist: item.artist,
+                                                 artworkURL: item.artworkURL, appleMusicURL: item.appleMusicURL) else {
+            state = .unavailable
+            return
         }
-        let artwork = link != nil && item.artworkURL?.scheme?.lowercased() == "https" ? item.artworkURL : nil
-        finish(title: title, artist: item.artist ?? "", artworkURL: artwork, appleMusicURL: link)
-    }
-
-    private func finish(title: String, artist: String, artworkURL: URL?, appleMusicURL: URL?) {
-        generation += 1
-        recognitionTask?.cancel()
-        recognitionTask = nil
-        stopCapture()
-        self.title = title
-        self.artist = artist
-        self.artworkURL = artworkURL
-        self.appleMusicURL = appleMusicURL
-        state = .found
-        restoreAudioSession()
+        state = .found(result)
     }
 
     // MARK: Audio
@@ -236,10 +236,10 @@ struct SongRecognitionView: View {
 
     @ViewBuilder private var result: some View {
         switch recognizer.state {
-        case .found:
+        case .found(let match):
             VStack(spacing: 10) {
-                if let artwork = recognizer.artworkURL, let destination = recognizer.appleMusicURL {
-                    Link(destination: destination) {
+                if let artwork = match.artworkURL {
+                    Link(destination: match.appleMusicURL) {
                         AsyncImage(url: artwork) { phase in
                             if let image = phase.image { image.resizable().scaledToFit() }
                             else { Image(systemName: "music.note").font(.largeTitle) }
@@ -250,16 +250,14 @@ struct SongRecognitionView: View {
                 } else {
                     Image(systemName: "music.note").font(.largeTitle).accessibilityHidden(true)
                 }
-                Text(recognizer.title).font(.title2.bold()).multilineTextAlignment(.center)
-                Text(recognizer.artist).foregroundStyle(.secondary)
-                if let url = recognizer.appleMusicURL {
-                    Link(destination: url) {
-                        Label(settings.text("openAppleMusic"), systemImage: "arrow.up.forward.app")
-                            .font(.subheadline.weight(.semibold))
-                    }
-                    .tint(.purple)
-                    .padding(.top, 4)
+                Text(match.title).font(.title2.bold()).multilineTextAlignment(.center)
+                Text(match.artist).foregroundStyle(.secondary)
+                Link(destination: match.appleMusicURL) {
+                    Label(settings.text("openAppleMusic"), systemImage: "arrow.up.forward.app")
+                        .font(.subheadline.weight(.semibold))
                 }
+                .tint(.purple)
+                .padding(.top, 4)
             }
         case .listening:
             Text(settings.text("recognizing")).font(.title3.bold())
@@ -272,7 +270,7 @@ struct SongRecognitionView: View {
         case .denied:
             Text(settings.text("microphoneDenied")).foregroundStyle(.orange).multilineTextAlignment(.center)
         case .unavailable:
-            Text(settings.text("recognitionDevelopmentDisabled"))
+            Text(settings.text("recognitionResultUnavailable"))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         case .idle:
